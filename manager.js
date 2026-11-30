@@ -5788,6 +5788,7 @@ function renderOrdini(){
       <div style="display:flex;gap:8px">
         ${selMode!=='ordini'?`<button class="btn-outline btn-sm" onclick="enterSel('ordini')" style="border-color:rgba(59,130,246,.5);color:#93c5fd">${ic("checkCircle")} Selezione multipla</button>`:''}
         <button class="btn-outline btn-sm" onclick="_pulisciDateOrdiniImportati()" title="Rimuove date arrivo/carico errate dagli ordini importati" style="border-color:rgba(255,69,58,.3);color:#FF453A;font-size:11px">${ic("sparkle")} Pulisci date import</button>
+        ${typeof xiCarica==="function"?`<label class="btn-outline btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Crea ordini e schede vino da un file Excel (un foglio per fornitore)">${ic("list")} Importa Excel<input type="file" accept=".xlsx,.xls,.ods,.csv" onchange="xiCarica(event)" style="display:none"></label>`:''}
         <button class="btn-primary" onclick="apriOrdineModal(null)">${ic("plus")} Nuovo Ordine</button>
       </div>
     </div>
