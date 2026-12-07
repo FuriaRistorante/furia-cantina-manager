@@ -251,14 +251,16 @@ let planciaFornPage = 0; // paginazione tabella fornitori (Plancia)
 let planciaMagPage = 0;  // paginazione tabella valore magazzino per fornitore (Plancia)
 let movForm = {wineId:"",tipo:"carico",qty:1,data:today(),fattura:"",fornitore:"",note:"",prezzoAcqLotto:"",_wineText:"",_newProduttore:"",_newTipologia:"",_newPrezzoCarta:"",_newVitigni:"",_newZona:"",_newAnnata:"",_newRegione:"",_newNazione:"Italia",_newIva:22,_newDistributore:"",_newFormato:"0.75",_tipologia:"",_newMode:false};
 let fallForm = {wineId:"",_wineText:"",qty:1,motivo:"Tappo difettoso (TCA)",data:today(),note:""};
-// ─── PRICE SUGGESTION (FASCE PREZZO CARTA) ───────────────────────────────────
-// Fascia su prezzoAcq (ex IVA):
-//   < €12        → ×3.0
-//   €12–18       → ×2.85
-//   €18–25       → ×2.5
-//   > €25        → ×2.3
-// Magnum e grandi formati: stessa scala delle bottiglie (regola Osteria, 21/11/2026)
-// Risultato arrotondato al mezzo euro superiore, IVA inclusa.
+// ─── PRICE SUGGESTION (RANGE RICARICO PREZZO CARTA) ─────────────────────
+// Prezzo carta = imponibile (prezzoAcq, IVA esclusa) × moltiplicatore + IVA 10%:
+//   imponibile fino a €15     → ×3.0
+//   imponibile fino a €18     → ×2.7
+//   imponibile fino a €21     → ×2.4
+//   imponibile fino a €25     → ×2.0
+//   imponibile oltre €25      → ×2.0
+// Prezzo carta minimo €30. Risultato arrotondato all'euro superiore.
+// Magnum e grandi formati: stessa scala delle bottiglie.
+
 // ── FORMATI BOTTIGLIA: unica sorgente di verità per select e label ───────────
 const FORMATI_BOTTIGLIA=[
   {v:"0.375",l:"0.375L Mezza"},{v:"0.5",l:"0.50L (50cl)"},{v:"0.75",l:"0.75L Standard"},
@@ -305,29 +307,30 @@ function _movWineLabel(w){
   return w.nome+" \u2014 "+w.produttore+(w.annata?" ("+w.annata+")":"")+" ["+w.tipologia+"]"+_fmtSuffix(w);
 }
 
+const PREZZO_CARTA_MIN = 30;    // prezzo carta minimo (€)
+const PREZZO_CARTA_IVA = 0.10;  // IVA applicata al prezzo carta
 function _getMolt(w){
   const p = parseFloat(w.prezzoAcq)||0;
-  if(p < 12)  return 3.0;
-  if(p < 18)  return 2.85;
-  if(p < 25)  return 2.5;
-  return 2.3;
+  if(p <= 15) return 3.0;
+  if(p <= 18) return 2.7;
+  if(p <= 21) return 2.4;
+  return 2.0;
 }
 function _calcPrezzoCartaSuggerito(w){
   const p = parseFloat(w.prezzoAcq)||0;
   if(!p) return null;
-  const iva = (parseInt(w.iva)||22)/100;
-  const costoIva = p * (1 + iva);
-  const molt = _getMolt(w);
-  return Math.ceil(costoIva * molt); // arrotonda all'euro superiore
+  const lordo = Math.round(p * _getMolt(w) * (1 + PREZZO_CARTA_IVA) * 100) / 100; // centesimi: evita 49.500000001
+  return Math.max(PREZZO_CARTA_MIN, Math.ceil(lordo)); // arrotonda all'euro superiore, minimo €30
 }
 function _getMoltLabel(w){
-  const fmt = parseFloat(w.formato)||0.75;
-  if(fmt >= 1.5) return `×2.0 (${fmt}L)`;
   const p = parseFloat(w.prezzoAcq)||0;
-  if(p < 12)  return "×3.0 (< €12)";
-  if(p < 18)  return "×2.85 (€12–18)";
-  if(p < 25)  return "×2.5 (€18–25)";
-  return "×2.3 (> €25)";
+  const sug = _calcPrezzoCartaSuggerito(w);
+  if(sug && sug === PREZZO_CARTA_MIN && Math.ceil(Math.round(p * _getMolt(w) * (1 + PREZZO_CARTA_IVA) * 100) / 100) < PREZZO_CARTA_MIN) return `minimo €${PREZZO_CARTA_MIN}`;
+  if(p <= 15) return "×3.0 (≤ €15) + IVA 10%";
+  if(p <= 18) return "×2.7 (€15–18) + IVA 10%";
+  if(p <= 21) return "×2.4 (€18–21) + IVA 10%";
+  if(p <= 25) return "×2.0 (€21–25) + IVA 10%";
+  return "×2.0 (> €25) + IVA 10%";
 }
 
 let modalWine = null;
