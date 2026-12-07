@@ -315,6 +315,39 @@ return "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>Carta 
 +"<style>"+css+"</style></head><body><div class='page-bg'></div>"+body+"</body></html>";
 }
 
+// ── Stampa ──────────────────────────────────────────────────────────────────
+// Cornice di stampa propria: il srcdoc si imposta PRIMA di inserirla e la stampa
+// parte solo quando dentro c'e' davvero la carta (non la pagina vuota iniziale)
+// e logo, cavallino e caratteri sono caricati. Cosi' la prima anteprima di
+// stampa mostra subito la carta e non un foglio bianco.
+function stampa(html){
+var old=document.getElementById("stc-frame"); if(old) old.remove();
+var f=document.createElement("iframe");
+f.id="stc-frame"; f.setAttribute("aria-hidden","true"); f.tabIndex=-1;
+f.style.cssText="position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0";
+var avviata=false;
+function pulisci(){ setTimeout(function(){ try{ f.remove(); }catch(e){} },1000); }
+f.addEventListener("load",function(){
+var d=f.contentDocument, cw=f.contentWindow;
+if(avviata||!d||!d.querySelector(".cover")) return; // caricamento vuoto: si aspetta la carta
+avviata=true;
+var attese=[].slice.call(d.images).map(function(im){
+return (im.complete&&im.naturalWidth)?Promise.resolve():new Promise(function(r){ im.addEventListener("load",r); im.addEventListener("error",r); });
+});
+attese.push(new Promise(function(r){ var im=new Image(); im.onload=im.onerror=r; im.src=abs("alga.svg"); }));
+if(d.fonts&&d.fonts.ready) attese.push(d.fonts.ready);
+var limite=new Promise(function(r){ setTimeout(r,5000); }); // mai bloccati per sempre
+Promise.race([Promise.all(attese),limite]).then(function(){
+setTimeout(function(){
+try{ cw.onafterprint=pulisci; cw.focus(); cw.print(); }
+catch(e){ if(typeof notify==="function") notify("Stampa non disponibile: riprova","err"); pulisci(); }
+},150);
+});
+});
+f.srcdoc=html;
+document.body.appendChild(f);
+}
+
 // ── Finestra di scelta ──────────────────────────────────────────────────────
 function chiudi(){ var o=document.getElementById("stc-ov"); if(o) o.remove(); }
 function apri(){
@@ -351,8 +384,7 @@ else alert("Nessun vino da stampare.");
 return;
 }
 chiudi();
-if(typeof _printHtml==="function") _printHtml(html);
-else { var w=window.open("","_blank"); if(w){ w.document.write(html); w.document.close(); w.onload=function(){ w.print(); }; } }
+stampa(html);
 };
 }
 
