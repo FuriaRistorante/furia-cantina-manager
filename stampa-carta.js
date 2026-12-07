@@ -378,7 +378,7 @@ o.innerHTML=""
 +"<div role='dialog' aria-modal='true' aria-label='Stampa carta vini' style=\"width:100%;max-width:400px;background:"+CREMA+";color:"+BLU+";border-radius:16px;padding:24px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif\">"
 +"<div style='font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:.02em'>Stampa carta vini</div>"
 +"<p style='font-size:13px;color:"+BLU2+";margin:6px 0 18px'>Si apre la finestra di stampa: scegli <b>Salva come PDF</b> come destinazione.</p>"
-+["tutto|Carta completa con i calici","calici|Solo al calice","bottiglie|Solo bottiglie","breve|Carta breve"].map(function(s,i){
++["tutto|Carta completa con i calici","calici|Solo al calice","bottiglie|Solo bottiglie","breve|Carta breve","brevecal|Carta breve con i calici"].map(function(s,i){
 var p=s.split("|");
 return "<label style='display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px;cursor:pointer;border-top:1px solid rgba(28,38,154,.16)'>"
 +"<input type='radio' name='stc-m' value='"+p[0]+"'"+(i===0?" checked":"")+" style='accent-color:"+BLU+"'>"+p[1]+"</label>";
@@ -396,9 +396,10 @@ document.body.appendChild(o);
 document.getElementById("stc-x").onclick=chiudi;
 document.getElementById("stc-go").onclick=function(){
 var m=(o.querySelector("input[name=stc-m]:checked")||{}).value||"tutto";
-var reg=(m==="breve")?regoleBreve():Promise.resolve(null);
+var breve=(m==="breve"||m==="brevecal");
+var reg=breve?regoleBreve():Promise.resolve(null);
 reg.then(function(regole){
-var html=costruisci({calici:m!=="bottiglie"&&m!=="breve",bottiglie:m!=="calici",breve:m==="breve",regole:regole,crema:document.getElementById("stc-crema").checked,anteprima:document.getElementById("stc-zero").checked});
+var html=costruisci({calici:m!=="bottiglie"&&m!=="breve",bottiglie:m!=="calici",breve:breve,regole:regole,crema:document.getElementById("stc-crema").checked,anteprima:document.getElementById("stc-zero").checked});
 if(!html){
 if(typeof notify==="function") notify("Nessun vino da stampare: servono vini con giacenza e prezzo","err");
 else alert("Nessun vino da stampare.");
