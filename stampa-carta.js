@@ -227,22 +227,15 @@ var all=raccogli(!!opt.anteprima);
 var calici=all.filter(function(w){ return w.cal>0||(w.sfuso&&w.quart>0); });
 var bott=all.filter(function(w){ return !w.sfuso; });
 if(opt.breve) bott=bott.filter(cartaBreve(all,opt.regole));
-var oggi=new Date().toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"});
 var nome=(typeof CONFIG!=="undefined"&&CONFIG&&CONFIG.nomeLocale)||"Furia";
 var body="", indice=[];
 
-// Copertina: stessa disposizione della home di furiaristorante (slogan in alto,
-// logo al centro con la pillola sotto, fila di pillole in fondo). Le pillole in
-// fondo sono le parti presenti in questa carta.
-var hasCal=opt.calici&&calici.length>0;
-var hasBt=opt.bottiglie&&bott.some(function(w){ return w.formato===0.75; });
-var hasFmt=opt.bottiglie&&bott.some(function(w){ return w.formato!==0.75; });
-var parti=[hasCal?"Al calice":"",hasBt?"Bottiglie":"",hasFmt?"Altri formati":""].filter(Boolean);
+// Copertina
 body+="<section class='cover'>"
-+"<header class='cv-top'><span class='slogan'>Ristorante senza sella</span></header>"
-+"<main class='cv-mid'><img class='logo' src='"+esc(abs("logo.svg"))+"' alt='"+esc(nome)+"'>"
-+"<span class='pill'>"+(opt.breve?"Carta breve":"Carta dei vini")+"</span></main>"
-+"<footer class='cv-bot'>"+parti.map(function(t){ return "<span class='pill'>"+esc(t)+"</span>"; }).join("")+"</footer>"
++"<p class='slogan'>Ristorante senza sella</p>"
++"<div class='cover-c'><img class='logo' src='"+esc(abs("logo.svg"))+"' alt='"+esc(nome)+"'>"
++"<p class='sub'>"+(opt.breve?"Carta breve":"Carta dei vini")+"</p></div>"
++"<div class='cover-b'><span class='alga'></span></div>"
 +"</section>";
 
 var sez=[];
@@ -284,7 +277,6 @@ sez.forEach(function(s){
 body+="<section class='sezione'><h2 class='titolo'>"+esc(s.t)+"</h2>"+s.h+"</section>";
 });
 body+="<footer class='legal'>"
-+"<p>Carta aggiornata al "+esc(oggi)+".</p>"
 +"<p>Prezzi in euro, IVA inclusa. Tutti i vini contengono solfiti; alcuni possono essere chiarificati con derivati di uova o latte. Per informazioni sugli allergeni rivolgiti al personale.</p>"
 +"<p>Vietata la somministrazione di bevande alcoliche ai minori di 18 anni.</p>"
 +"<p>Furia S.r.l. · Via Giovanni da Udine 45, 20156 Milano · P.IVA 14314930968</p>"
@@ -297,15 +289,15 @@ var css=""
 +"html,body{background:"+bg+";color:"+BLU+";-webkit-print-color-adjust:exact;print-color-adjust:exact}"
 +"body{font-family:Helvetica,'Helvetica Neue',Arial,sans-serif;font-size:9.6pt;line-height:1.4;-webkit-font-smoothing:antialiased}"
 +".page-bg{position:fixed;inset:0;background:"+bg+";z-index:-1}"
-// Copertina in proporzione con la home del sito (1 px del sito = 0,22 mm):
-// testo 16px, pillole 236x51px con raggio 20px e filo 1px, logo ~215px,
-// slogan a ~74px dall'alto, pillole in fondo a ~46px dal bordo, 21px tra loro.
-+".cover{height:297mm;padding:12.5mm 12mm 10mm;display:flex;flex-direction:column;align-items:center;text-align:center;break-after:page;font-size:10pt;line-height:1.2;text-transform:uppercase}"
-+".cv-top{height:10.4mm;display:flex;align-items:center;justify-content:center}"
-+".cv-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-bottom:10mm}"
-+".logo{width:48mm;height:auto;display:block;margin-bottom:7mm}"
-+".pill{display:inline-flex;align-items:center;justify-content:center;width:52mm;height:11.2mm;border:.25mm solid "+BLU+";border-radius:4.4mm;padding:0 3mm;white-space:nowrap}"
-+".cv-bot{display:flex;justify-content:center;gap:4.6mm;flex-wrap:wrap}"
++".alga{display:block;background:"+BLU+";-webkit-mask:url('"+abs("alga.svg")+"') center/contain no-repeat;mask:url('"+abs("alga.svg")+"') center/contain no-repeat}"
+// Copertina
++".cover{height:297mm;padding:22mm 20mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;break-after:page}"
++".slogan{font-size:10pt;text-transform:uppercase;letter-spacing:.01em}"
++".cover-c{display:flex;flex-direction:column;align-items:center}"
++".logo{width:96mm;height:auto;display:block}"
++".sub{margin-top:10mm;font-size:11pt;text-transform:uppercase;letter-spacing:.01em}"
++".cover-b{display:flex;flex-direction:column;align-items:center}"
++".cover-b .alga{width:16mm;height:12mm}"
 // Indice
 +".indice{padding:24mm 30mm;break-after:page}"
 +".indice ol{list-style:none;margin-top:8mm;border-top:1px solid "+BLU+"}"
@@ -343,7 +335,7 @@ return "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>Carta 
 // ── Stampa ──────────────────────────────────────────────────────────────────
 // Cornice di stampa propria: il srcdoc si imposta PRIMA di inserirla e la stampa
 // parte solo quando dentro c'e' davvero la carta (non la pagina vuota iniziale)
-// e logo e caratteri sono caricati. Cosi' la prima anteprima di
+// e logo, cavallino e caratteri sono caricati. Cosi' la prima anteprima di
 // stampa mostra subito la carta e non un foglio bianco.
 function stampa(html){
 var old=document.getElementById("stc-frame"); if(old) old.remove();
@@ -359,6 +351,7 @@ avviata=true;
 var attese=[].slice.call(d.images).map(function(im){
 return (im.complete&&im.naturalWidth)?Promise.resolve():new Promise(function(r){ im.addEventListener("load",r); im.addEventListener("error",r); });
 });
+attese.push(new Promise(function(r){ var im=new Image(); im.onload=im.onerror=r; im.src=abs("alga.svg"); }));
 if(d.fonts&&d.fonts.ready) attese.push(d.fonts.ready);
 var limite=new Promise(function(r){ setTimeout(r,5000); }); // mai bloccati per sempre
 Promise.race([Promise.all(attese),limite]).then(function(){
