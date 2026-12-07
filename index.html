@@ -808,7 +808,12 @@ var _a = JSON.parse(localStorage.getItem(p + "auth") || "null");
 var _tk = _a && _a.access_token;
 if(_tk){
 var _pl = JSON.parse(atob(_tk.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
-if(String(_pl.iss || "").indexOf("dbkhtlendrhbatpryjcb") < 0) localStorage.removeItem(p + "auth");
+if(String(_pl.iss || "").indexOf("dbkhtlendrhbatpryjcb") < 0){
+// anche il segnale "da sincronizzare": riguardava il vecchio database e, dopo
+// il login, farebbe reinviare una cache locale non aggiornata.
+localStorage.removeItem(p + "auth");
+localStorage.removeItem(p + "pending_since");
+}
 }
 }catch(e){}
     try{
