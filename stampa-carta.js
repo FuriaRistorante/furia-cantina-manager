@@ -118,11 +118,12 @@ return (i===0||low.indexOf(w)<0)?w.charAt(0).toUpperCase()+w.slice(1):w;
 function abs(p){ try{ return new URL(p,location.href).href; }catch(e){ return p; } }
 
 // ── Dati: stessi criteri della carta pubblica ──────────────────────────────
-function raccogli(){
+function raccogli(anteprima){
 var src=(typeof wines!=="undefined"&&Array.isArray(wines))?wines:[];
 var out=[], regCanon={};
 src.forEach(function(w){
-if(!w||(parseFloat(w.giacenza)||0)<=0) return;
+if(!w) return;
+if(!anteprima&&(parseFloat(w.giacenza)||0)<=0) return; // anteprima: anche le schede a giacenza zero
 var reg=String(w.regione||"").trim();
 if(reg){ var k=norm(reg); reg=regCanon[k]||(regCanon[k]=reg); }
 var f=parseFloat(w.formato)||0.75;
@@ -204,7 +205,7 @@ return h;
 }
 
 function costruisci(opt){
-var all=raccogli();
+var all=raccogli(!!opt.anteprima);
 var calici=all.filter(function(w){ return w.cal>0||(w.sfuso&&w.quart>0); });
 var bott=all.filter(function(w){ return !w.sfuso; });
 var oggi=new Date().toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"});
@@ -333,6 +334,8 @@ return "<label style='display:flex;align-items:center;gap:10px;padding:9px 0;fon
 }).join("")
 +"<label style='display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px;cursor:pointer;border-top:1px solid rgba(28,38,154,.16);border-bottom:1px solid rgba(28,38,154,.16)'>"
 +"<input type='checkbox' id='stc-crema' checked style='accent-color:"+BLU+"'>Sfondo crema (come il sito)</label>"
++"<label style='display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px;cursor:pointer;border-bottom:1px solid rgba(28,38,154,.16)'>"
++"<input type='checkbox' id='stc-zero' style='accent-color:"+BLU+"'>Anteprima: includi i vini a giacenza zero</label>"
 +"<div style='display:flex;gap:10px;margin-top:20px'>"
 +"<button type='button' id='stc-go' style='flex:1;height:44px;border-radius:20px;border:1px solid "+BLU+";background:"+BLU+";color:"+CREMA+";font:inherit;font-size:13.5px;text-transform:uppercase;cursor:pointer'>Crea PDF</button>"
 +"<button type='button' id='stc-x' style='height:44px;padding:0 18px;border-radius:20px;border:1px solid "+BLU+";background:transparent;color:"+BLU+";font:inherit;font-size:13.5px;text-transform:uppercase;cursor:pointer'>Annulla</button>"
@@ -342,7 +345,7 @@ document.body.appendChild(o);
 document.getElementById("stc-x").onclick=chiudi;
 document.getElementById("stc-go").onclick=function(){
 var m=(o.querySelector("input[name=stc-m]:checked")||{}).value||"tutto";
-var html=costruisci({calici:m!=="bottiglie",bottiglie:m!=="calici",crema:document.getElementById("stc-crema").checked});
+var html=costruisci({calici:m!=="bottiglie",bottiglie:m!=="calici",crema:document.getElementById("stc-crema").checked,anteprima:document.getElementById("stc-zero").checked});
 if(!html){
 if(typeof notify==="function") notify("Nessun vino da stampare: servono vini con giacenza e prezzo","err");
 else alert("Nessun vino da stampare.");
