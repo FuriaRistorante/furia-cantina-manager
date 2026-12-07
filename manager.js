@@ -8139,6 +8139,7 @@ function renderImpostazioni(){
         <div><label class="form-label">Codice Fiscale</label><input class="form-input" id="loc-cf" value="${h(d.cf)}" placeholder="Codice fiscale società"></div>
         <div><label class="form-label">Codice SDI <span style="color:var(--txt4);font-size:11px;text-transform:none;letter-spacing:0">— per fatture elettroniche</span></label><input class="form-input" id="loc-sdi" value="${h(d.sdi||'')}" placeholder="es. ABC1234"></div>
         <div><label class="form-label">PEC <span style="color:var(--txt4);font-size:11px;text-transform:none;letter-spacing:0">— alternativa a SDI</span></label><input class="form-input" id="loc-pec" value="${h(d.pec||'')}" placeholder="es. azienda@pec.it"></div>
+        <div style="grid-column:1/-1"><label class="form-label">IBAN <span style="color:var(--txt4);font-size:11px;text-transform:none;letter-spacing:0">— conto di Furia</span></label><input class="form-input" id="loc-iban" value="${h(d.iban||'')}" placeholder="IT00 X000 0000 0000 0000 0000 000" autocomplete="off" spellcheck="false" style="letter-spacing:.04em"></div>
       </div>
       <button class="btn-primary" style="margin-top:16px;width:100%;justify-content:center" onclick="salvaImpostazioni()">${ic("save")} Salva Impostazioni</button>
     </div>
@@ -8166,6 +8167,7 @@ function salvaImpostazioni(){
     cf:(document.getElementById("loc-cf")?.value||"").trim(),
     sdi:(document.getElementById("loc-sdi")?.value||"").trim(),
     pec:(document.getElementById("loc-pec")?.value||"").trim(),
+iban:(document.getElementById("loc-iban")?.value||"").replace(/\s+/g,"").toUpperCase().replace(/(.{4})(?=.)/g,"$1 "), // IBAN del locale, a gruppi di 4
     email:(document.getElementById("loc-email")?.value||"").trim(),
     telefono:(document.getElementById("loc-telefono")?.value||"").trim(),
     noteConsegna:(document.getElementById("loc-noteConsegna")?.value||"").trim(),
