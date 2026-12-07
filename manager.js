@@ -8492,6 +8492,11 @@ function renderModalBody(wine){
         </div>
         <input type="checkbox" id="mf-infresco" ${on?'checked':''} style="display:none">
       </div>`})()}
+      ${(()=>{const on=!!f.cartaBreve;return `<label style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 16px;border:1.5px solid var(--border2);border-radius:10px;cursor:pointer;user-select:none">
+        <input type="checkbox" id="mf-cartabreve" ${on?'checked':''} style="width:18px;height:18px;flex-shrink:0;accent-color:var(--amber)">
+        <span style="font-size:13px;font-weight:700;letter-spacing:.02em">In carta breve</span>
+        <span style="margin-left:auto;font-size:11px;color:var(--txt4)">la mette nella carta breve, qualunque sia il prezzo</span>
+      </label>`})()}
       <div class="calc-panel">
         <div><div class="calc-label">Costo+IVA/bottiglia</div><div class="calc-val c-amber" id="mc-costoiva">—</div></div>
         <div><div class="calc-label">Margine Lordo/bottiglia</div><div class="calc-val" id="mc-margine">—</div></div>
@@ -8635,6 +8640,7 @@ function saveWine(){
     caliciAperta:parseInt(modalWine?.caliciAperta)||0,
     giacenza: modalWine ? (parseInt(modalWine.giacenza)||0) : 0, // vedi _rettificaGiacenzaLedger sotto
     inFresco:document.getElementById("mf-infresco")?.checked||false,
+cartaBreve:document.getElementById("mf-cartabreve")?.checked||false, // carta breve componibile (07/12/2026)
     sku:modalWine?.sku,
     frescoRicTs:modalWine?.frescoRicTs,
     lots:modalWine?.lots||[]
