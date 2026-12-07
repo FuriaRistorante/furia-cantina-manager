@@ -140,7 +140,8 @@ formato:f,
 sfuso:!!w.sfuso,
 bt:w.sfuso?0:num(w.prezzoCarta),
 cal:num(w.prezzoCalice||w.prezzoAlCalice),
-quart:w.sfuso?num(w.prezzoQuartino):0
+quart:w.sfuso?num(w.prezzoQuartino):0,
+breve:!!w.cartaBreve, raw:w
 });
 });
 return out;
@@ -204,10 +205,28 @@ h+="</div>";
 return h;
 }
 
+// Carta breve come sulla carta online: scelte a mano + regole (Impostazioni);
+// se non c'e' nessuna delle due, bottiglie fino a 45 euro.
+function regoleBreve(){
+if(typeof _sb==="undefined"||!_sb) return Promise.resolve(null);
+var u=(typeof _effectiveDbUser==="function")?_effectiveDbUser():"furia";
+return _sb.from("cm_carta").select("regole").eq("user_id",u).then(function(r){ return (r.data&&r.data[0]&&r.data[0].regole)||null; },function(){ return null; });
+}
+function cartaBreve(all,r){
+var conRegole=!!r&&(num(r.prezzoMin)>0||num(r.prezzoMax)>0||num(r.giacenzaMin)>0||["zone","produttori","nazioni","tipologie"].some(function(k){ return Array.isArray(r[k])&&r[k].length>0; }));
+var scelte=all.some(function(w){ return w.breve; });
+return function(w){
+if(!scelte&&!conRegole) return w.bt>0&&w.bt<=45;
+if(w.breve) return true;
+if(!conRegole||typeof window._cbRispetta!=="function") return false;
+return window._cbRispetta(r,{prezzo:num(w.raw.prezzoCarta),giac:num(w.raw.giacenza),valori:{zone:[w.raw.regione,w.raw.zona],produttori:[w.raw.produttore],nazioni:[w.paese],tipologie:[w.raw.tipologia]}});
+};
+}
 function costruisci(opt){
 var all=raccogli(!!opt.anteprima);
 var calici=all.filter(function(w){ return w.cal>0||(w.sfuso&&w.quart>0); });
 var bott=all.filter(function(w){ return !w.sfuso; });
+if(opt.breve) bott=bott.filter(cartaBreve(all,opt.regole));
 var oggi=new Date().toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"});
 var nome=(typeof CONFIG!=="undefined"&&CONFIG&&CONFIG.nomeLocale)||"Furia";
 var body="", indice=[];
@@ -216,7 +235,7 @@ var body="", indice=[];
 body+="<section class='cover'>"
 +"<p class='slogan'>Ristorante senza sella</p>"
 +"<div class='cover-c'><img class='logo' src='"+esc(abs("logo.svg"))+"' alt='"+esc(nome)+"'>"
-+"<p class='sub'>Carta dei vini</p></div>"
++"<p class='sub'>"+(opt.breve?"Carta breve":"Carta dei vini")+"</p></div>"
 +"<div class='cover-b'><span class='alga'></span><p class='data'>"+esc(oggi)+"</p></div>"
 +"</section>";
 
@@ -359,7 +378,7 @@ o.innerHTML=""
 +"<div role='dialog' aria-modal='true' aria-label='Stampa carta vini' style=\"width:100%;max-width:400px;background:"+CREMA+";color:"+BLU+";border-radius:16px;padding:24px;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif\">"
 +"<div style='font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:.02em'>Stampa carta vini</div>"
 +"<p style='font-size:13px;color:"+BLU2+";margin:6px 0 18px'>Si apre la finestra di stampa: scegli <b>Salva come PDF</b> come destinazione.</p>"
-+["tutto|Carta completa con i calici","calici|Solo al calice","bottiglie|Solo bottiglie"].map(function(s,i){
++["tutto|Carta completa con i calici","calici|Solo al calice","bottiglie|Solo bottiglie","breve|Carta breve"].map(function(s,i){
 var p=s.split("|");
 return "<label style='display:flex;align-items:center;gap:10px;padding:9px 0;font-size:14px;cursor:pointer;border-top:1px solid rgba(28,38,154,.16)'>"
 +"<input type='radio' name='stc-m' value='"+p[0]+"'"+(i===0?" checked":"")+" style='accent-color:"+BLU+"'>"+p[1]+"</label>";
@@ -377,7 +396,9 @@ document.body.appendChild(o);
 document.getElementById("stc-x").onclick=chiudi;
 document.getElementById("stc-go").onclick=function(){
 var m=(o.querySelector("input[name=stc-m]:checked")||{}).value||"tutto";
-var html=costruisci({calici:m!=="bottiglie",bottiglie:m!=="calici",crema:document.getElementById("stc-crema").checked,anteprima:document.getElementById("stc-zero").checked});
+var reg=(m==="breve")?regoleBreve():Promise.resolve(null);
+reg.then(function(regole){
+var html=costruisci({calici:m!=="bottiglie"&&m!=="breve",bottiglie:m!=="calici",breve:m==="breve",regole:regole,crema:document.getElementById("stc-crema").checked,anteprima:document.getElementById("stc-zero").checked});
 if(!html){
 if(typeof notify==="function") notify("Nessun vino da stampare: servono vini con giacenza e prezzo","err");
 else alert("Nessun vino da stampare.");
@@ -385,6 +406,7 @@ return;
 }
 chiudi();
 stampa(html);
+});
 };
 }
 
