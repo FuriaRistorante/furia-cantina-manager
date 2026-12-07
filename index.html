@@ -800,6 +800,17 @@ html[data-theme="dark"] #mob-topbar{background:#141A47!important}
 <script>
   (function(){
     var p = (window.CM_CONFIG && window.CM_CONFIG.lsPrefix) || "cm_";
+// Sessione di login di un altro progetto Supabase (es. il vecchio database usato
+// fino al 07/12/2026): il nuovo la rifiuterebbe ("wrong key type"). Si scarta,
+// cosi' compare il login invece dell'errore di lettura.
+try{
+var _a = JSON.parse(localStorage.getItem(p + "auth") || "null");
+var _tk = _a && _a.access_token;
+if(_tk){
+var _pl = JSON.parse(atob(_tk.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+if(String(_pl.iss || "").indexOf("dbkhtlendrhbatpryjcb") < 0) localStorage.removeItem(p + "auth");
+}
+}catch(e){}
     try{
       localStorage.setItem(p + "sb_url", "https://dbkhtlendrhbatpryjcb.supabase.co");
       localStorage.setItem(p + "sb_key", "sb_publishable_mQjzVgJh9UVmJ0PGrN4WFQ_-ppBtXIg");
