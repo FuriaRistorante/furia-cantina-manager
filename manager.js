@@ -2122,6 +2122,7 @@ function _renderIfIdle(){
 }
 
 async function _flushSave(){
+  saveTimer = null; // il debounce e' scattato: altrimenti beforeunload crede per sempre a un salvataggio in sospeso e blocca il ricaricamento
   if(_saveInFlight){ _savePending = true; return; } // accoda — non droppa
 
   if(!_sb){ return; }
