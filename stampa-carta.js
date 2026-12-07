@@ -18,7 +18,7 @@ var BLU="#1C269A", BLU2="#3A43AA", BLU3="#6C72BD", CREMA="#E9EAE4";
 // ── Tipologie ────────────────────────────────────────────────────────────────
 var BOLLE=["Champagne","Champagne Rosè","Champagne Rosé","Metodo Classico","Metodo Classico Rosato",
 "Rifermentato","Rifermentato Rosso","Rifermentato Rosato","Col Fondo","Colfondo","Ancestrale",
-"Metodo Charmat","Sidro","Sidro di Pera","Petillant","Pétillant","Spumante","Bolle"];
+"Metodo Charmat","Charmat","Sidro","Sidro di Pera","Petillant","Pétillant","Spumante","Bolle"];
 function tipo(t){
 if(BOLLE.indexOf(t)>-1) return "Spumante";
 if(t==="Bianco"||t==="Bianchi") return "Bianco";
