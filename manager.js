@@ -258,7 +258,8 @@ let fallForm = {wineId:"",_wineText:"",qty:1,motivo:"Tappo difettoso (TCA)",data
 //   imponibile fino a €21     → ×2.4
 //   imponibile fino a €25     → ×2.0
 //   imponibile oltre €25      → ×2.0
-// Prezzo carta minimo €30. Risultato arrotondato all'euro superiore.
+// Prezzo carta minimo €30. Risultato arrotondato all'euro superiore;
+// se finisce con 1 o 9 sale ancora di un euro (51→52, 59→60).
 // Magnum e grandi formati: stessa scala delle bottiglie.
 
 // ── FORMATI BOTTIGLIA: unica sorgente di verità per select e label ───────────
@@ -320,7 +321,10 @@ function _calcPrezzoCartaSuggerito(w){
   const p = parseFloat(w.prezzoAcq)||0;
   if(!p) return null;
   const lordo = Math.round(p * _getMolt(w) * (1 + PREZZO_CARTA_IVA) * 100) / 100; // centesimi: evita 49.500000001
-  return Math.max(PREZZO_CARTA_MIN, Math.ceil(lordo)); // arrotonda all'euro superiore, minimo €30
+  let n = Math.max(PREZZO_CARTA_MIN, Math.ceil(lordo)); // arrotonda all'euro superiore, minimo €30
+  const u = n % 10;
+  if(u === 1 || u === 9) n += 1; // finali in 1 o 9 arrotondati in eccesso (51→52, 59→60)
+  return n;
 }
 function _getMoltLabel(w){
   const p = parseFloat(w.prezzoAcq)||0;
