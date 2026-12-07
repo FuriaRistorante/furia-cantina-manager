@@ -253,7 +253,7 @@ if(!sez.length) return null;
 
 // Indice
 body+="<section class='indice'><h2 class='titolo'>Indice</h2><ol>"
-+sez.map(function(s){ return "<li><span>"+esc(s.t)+"</span><span class='n'>"+s.n+" etichett"+(s.n===1?"a":"e")+"</span></li>"; }).join("")
++sez.map(function(s){ return "<li><span>"+esc(s.t)+"</span></li>"; }).join("")
 +"</ol></section>";
 sez.forEach(function(s){
 body+="<section class='sezione'><h2 class='titolo'>"+esc(s.t)+"</h2>"+s.h+"</section>";
@@ -285,7 +285,6 @@ var css=""
 +".indice{padding:24mm 30mm;break-after:page}"
 +".indice ol{list-style:none;margin-top:8mm;border-top:1px solid "+BLU+"}"
 +".indice li{display:flex;justify-content:space-between;align-items:baseline;padding:3.2mm 0;border-bottom:1px solid rgba(28,38,154,.18);font-size:11pt;text-transform:uppercase;letter-spacing:.01em}"
-+".indice .n{font-size:8.5pt;text-transform:none;color:"+BLU3+"}"
 // Sezioni: ogni tipologia apre una pagina, margini ripetuti a ogni foglio
 +".sezione{padding:20mm 24mm 18mm;break-before:page;-webkit-box-decoration-break:clone;box-decoration-break:clone}"
 +".titolo{font-size:17pt;font-weight:700;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;padding-bottom:1mm;break-after:avoid}"
