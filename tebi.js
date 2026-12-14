@@ -200,7 +200,7 @@ function renderTebiSync(){
 
   if(plan.dubbi.length) html += blocco("Abbinamenti da confermare", "nomi simili ma non identici: spunta solo se sono lo stesso prodotto",
     tab(plan.dubbi.map(g=>{ const c=byGid.get(g), m=plan.match.get(g), r=rows[m.i];
-      return tr([[`<input type="checkbox" ${tebiUi.conf[g]?"checked":""} onchange="tebiSet('conf','${h(g)}',this.checked)">`],[h(c.nome)],[h(r.NAME),"left","color:var(--txt3)"],[fmtN(m.score*100,0)+"%","right","color:var(--txt4)"]]); }).join(""),
+      return tr([[`<input type="checkbox" ${tebiUi.conf[g]?"checked":""} onchange="tebiSet('conf',${hj(g)},this.checked)">`],[h(c.nome)],[h(r.NAME),"left","color:var(--txt3)"],[fmtN(m.score*100,0)+"%","right","color:var(--txt4)"]]); }).join(""),
       [["Ok"],["Gestionale"],["Cassa Tebi"],["Somiglianza","right"]]));
 
   if(log.prezzi.length) html += blocco("Prezzi aggiornati", `${log.prezzi.length} prodotti`,
@@ -380,7 +380,7 @@ function renderTebiVendite(){
     <button class="btn-primary btn-sm ex-btn" onclick="tebiVRegistra()" ${sel.length?"":"disabled"}>${ic("download")} Registra scarichi</button></div></div>`;
   if(righe.length) html += `<div class="ex-list" style="padding:8px 0"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="color:var(--txt4);font-size:11px;text-transform:uppercase;letter-spacing:.06em"><td style="padding:6px 10px"></td><td style="padding:6px 10px">Giorno</td><td style="padding:6px 10px">Vino</td><td style="padding:6px 10px;text-align:right">Venduto</td><td style="padding:6px 10px;text-align:right">Bt in uscita</td><td style="padding:6px 10px;text-align:right">Giac.</td><td style="padding:6px 10px">Stato</td></tr></thead><tbody>${
     righe.map(a=>{ const [col,txt] = ES[a.esito], on = !!tebiV.sel[a.key], can = a.esito==="ok"||a.esito==="manuale";
-      return tr([[can? `<input type="checkbox" ${on?"checked":""} onchange="tebiVSet('${h(a.key)}',this.checked)">` : ""],
+      return tr([[can? `<input type="checkbox" ${on?"checked":""} onchange="tebiVSet(${hj(a.key)},this.checked)">` : ""],
         [_fmtDataIT? _fmtDataIT(a.day) : a.day,"left","white-space:nowrap"],
         [`${h(a.w.nome)} <span style="color:var(--txt4)">${h(a.w.produttore||"")}${a.w.annata?" "+h(a.w.annata):""}</span>`],
         [a.cal? `${a.q} calic${a.q>1?"i":"e"}` : `${a.q} bt`,"right"], [a.bt!=null? a.bt : "–","right"],
