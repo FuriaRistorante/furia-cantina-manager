@@ -179,23 +179,29 @@ var PAGINE={A4:{w:210,h:297,l:"A4 (210×297 mm)"},A5:{w:148,h:210,l:"A5 (148×21
 // punti, grassetto, corsivo, sottolineato, maiuscolo, colore, allineamento).
 // col "" = colore del tema; al "" = allineamento generale dei titoli.
 var LIVELLI=[
-["sez","Titoli delle sezioni (Bolle, Rossi…)",1],
-["naz","Nazioni (e tipologie al calice, formati)",1],
-["reg","Regioni",1],
-["prod","Produttori",0],
-["vino","Nomi dei vini",0],
-["det","Dettagli (vitigni, zone)",0],
-["prezzo","Prezzi",0],
-["slogan","Copertina: frase",1],
-["sub","Copertina: sottotitolo",1],
-["indice","Voci dell'indice",0]
+["sez","Titoli delle sezioni"],
+["naz","Nazioni"],
+["reg","Regioni"],
+["prod","Produttori"],
+["vino","Nomi dei vini"],
+["det","Vitigni e zone"],
+["prezzo","Prezzi"],
+["tip","Tipologie (in Al calice e Altri formati)"],
+["fmtt","Formati (Grandi formati, Mezze…)"],
+["slogan","Copertina: frase"],
+["sub","Copertina: sottotitolo"],
+["indice","Indice"]
 ];
 function lvx(pt,b,u){ return {font:"helvetica",pt:pt,b:!!b,i:false,s:false,u:!!u,col:"",al:""}; }
 function LIV_DEF(){ return {
 sez:lvx(19,1,1), naz:lvx(12.5,1,1), reg:lvx(11.5,1,1), prod:lvx(9.6,1,1), vino:lvx(10.5,0,0),
-det:lvx(8.7,0,0), prezzo:lvx(10.5,0,0), slogan:lvx(10,0,1), sub:lvx(11,0,1), indice:lvx(11,0,1) }; }
-var LIV_BASE={sez:19,naz:12.5,reg:11.5,prod:9.6,vino:10.5,det:8.7,prezzo:10.5,slogan:10,sub:11,indice:11};
-var LIV_TIT={sez:1,naz:1,reg:1,slogan:1,sub:1,indice:1};
+det:lvx(8.7,0,0), prezzo:lvx(10.5,0,0), tip:lvx(12.5,1,1), fmtt:lvx(12.5,1,1),
+slogan:lvx(10,0,1), sub:lvx(11,0,1), indice:lvx(11,0,1) }; }
+var LIV_BASE={sez:19,naz:12.5,reg:11.5,prod:9.6,vino:10.5,det:8.7,prezzo:10.5,tip:12.5,fmtt:12.5,slogan:10,sub:11,indice:11};
+// elementi che sono titoli: hanno l'allineamento
+var LIV_TIT={sez:1,naz:1,reg:1,tip:1,fmtt:1};
+// colore di default (dal tema) di ogni elemento
+var LIV_COL={sez:"tit",naz:"tit",reg:"tit",tip:"tit",fmtt:"tit",slogan:"tit",sub:"tit",prod:"testo",vino:"testo",indice:"testo",det:"sec",prezzo:"prezzo"};
 function DEF(){
 return {
 sezOrdine:SEZ_DEF.slice(), sezOff:[], sezNomi:{},
@@ -236,8 +242,8 @@ var L=LIV_DEF(), sl=(src.liv&&typeof src.liv==="object")?src.liv:null, sc0=(pars
 Object.keys(L).forEach(function(k){
 var x=sl&&sl[k], y=L[k];
 if(!x||typeof x!=="object"){
-if(!sl){ if(k==="sez"||k==="naz"||k==="slogan"||k==="sub"||k==="indice") y.u=d.maiuscTitoli!==false; if(k==="reg") y.u=d.maiuscRegioni!==false; if(k==="prod") y.u=d.maiuscProduttori!==false; }
-y.font=LIV_TIT[k]?d.fontTitoli:d.fontTesto; if(!FONTS[y.font]) y.font="helvetica";
+if(!sl){ if(k==="sez"||k==="naz"||k==="tip"||k==="fmtt"||k==="slogan"||k==="sub"||k==="indice") y.u=d.maiuscTitoli!==false; if(k==="reg") y.u=d.maiuscRegioni!==false; if(k==="prod") y.u=d.maiuscProduttori!==false; }
+y.font=(LIV_TIT[k]||k==="slogan"||k==="sub"||k==="indice")?d.fontTitoli:d.fontTesto; if(!FONTS[y.font]) y.font="helvetica";
 y.pt=Math.round(y.pt*sc0*10)/10; return; }
 if(typeof x.pt!=="number"&&typeof x.s==="number"){ y.pt=Math.round(LIV_BASE[k]*x.s/100*sc0*10)/10; y.font=x.f==="t"?d.fontTitoli:d.fontTesto; y.b=!!x.b; y.u=!!x.u; y.i=!!x.i; return; }
 Object.keys(y).forEach(function(q){ if(typeof x[q]===typeof y[q]) y[q]=x[q]; });
@@ -441,7 +447,7 @@ tipiOrd.forEach(function(t){
 var l=calici.filter(function(w){ return w.tipo===t; });
 if(!l.length) return;
 l=o.raggruppa==="nessuno"?ordinaVini(o,l):runs(l.sort(cmpGeo(o)),function(w){ return (w.paese||"")+"|"+(w.regione||""); }).reduce(function(a,R){ return a.concat(ordinaVini(o,R.items)); },[]);
-hc+=blocco("l1","<h3 class='l1'>"+esc(sezNome(o,t))+"</h3>",primo?gap.l1dopo:gap.l1);
+hc+=blocco("l1","<h3 class='tip'>"+esc(sezNome(o,t))+"</h3>",primo?gap.l1dopo:gap.l1);
 primo=false;
 l.forEach(function(w){ hc+=blocco("riga",rigaCalice(o,w),gap.riga); });
 });
@@ -457,13 +463,13 @@ if(o.formatiOff.indexOf(fk)>-1) return;
 var F=FORMATI.filter(function(x){ return x.k===fk; })[0]; if(!F) return;
 var l=bott.filter(function(w){ return w.formato!==0.75&&F.t(w.formato); });
 if(!l.length) return;
-ha+=blocco("l1","<h3 class='l1'>"+esc(String(o.formatiNomi[fk]||"").trim()||F.l)+"</h3>",gap.l1);
+ha+=blocco("l1","<h3 class='fmtt'>"+esc(String(o.formatiNomi[fk]||"").trim()||F.l)+"</h3>",gap.l1);
 tipiOrd.forEach(function(t){
 if(o.sezOff.indexOf(t)>-1) return;
 var lt=l.filter(function(w){ return w.tipo===t; });
 if(!lt.length) return;
 lt=o.raggruppa==="nessuno"?ordinaVini(o,lt):runs(lt.sort(cmpGeo(o)),function(w){ return (w.paese||"")+"|"+(w.regione||""); }).reduce(function(a,R){ return a.concat(ordinaVini(o,R.items)); },[]);
-ha+=blocco("l2","<h4 class='l2'>"+esc(sezNome(o,t))+"</h4>",gap.l2)+blocchiProduttore(o,lt,2,gap);
+ha+=blocco("l2","<h4 class='tip'>"+esc(sezNome(o,t))+"</h4>",gap.l2)+blocchiProduttore(o,lt,2,gap);
 });
 });
 if(ha) sez.push({t:sezNome(o,"formati"),h:ha});
@@ -519,7 +525,7 @@ var AL={sinistra:"left",centro:"center",destra:"right"};
 var al=AL[o.allineaTitoli]||"left";
 function lv(k,colDef){ var x=LV[k]; return "font-size:"+x.pt+"pt;font-weight:"+(x.b?700:400)+";text-transform:"+(x.u?"uppercase":"none")+";font-style:"+(x.i?"italic":"normal")
 +";text-decoration:"+(x.s?"underline":"none")+";text-underline-offset:.15em;letter-spacing:"+(x.u?".03em":"normal")+";font-family:"+(FONTS[x.font]||FONTS.helvetica).css
-+(colDef?";color:"+(x.col||colDef):"")+(LIV_TIT[k]&&k!=="indice"&&k!=="slogan"&&k!=="sub"?";text-align:"+(AL[x.al]||al):""); }
++(colDef?";color:"+(x.col||colDef):"")+(LIV_TIT[k]?";text-align:"+(AL[x.al]||al):""); }
 var logoW=Math.round(W*0.457*10)/10;
 var css=""
 +"@page{size:"+W+"mm "+H+"mm;margin:0}"
@@ -558,6 +564,8 @@ var css=""
 +".b-sez .titolo{padding-bottom:1mm}"
 +".l1{padding:0 0 1mm;"+lv("naz","var(--ti)")+";line-height:1.15}"
 +".l2{"+lv("reg","var(--ti)")+";line-height:1.2}"
++".tip{padding:0 0 1mm;"+lv("tip","var(--ti)")+";line-height:1.15}"
++".fmtt{padding:0 0 1mm;"+lv("fmtt","var(--ti)")+";line-height:1.15}"
 +".prod-h{display:flex;gap:3mm;align-items:baseline;flex-wrap:wrap}"
 +".prod-n{"+lv("prod","var(--tx)")+";line-height:1.25}"
 +".prod-z{font-size:"+(LV.prod.pt*0.94).toFixed(2)+"pt;color:var(--se)}"
@@ -822,27 +830,33 @@ function valDett(){ return (ST.mostraVitigno?"v":"")+(ST.mostraZona?"z":"")||"-"
 function valSep(){ return (ST.puntini?"p":"")+(ST.filetti?"l":"")||"-"; }
 function selX(key,arr,val){ var has=arr.some(function(p){ return String(p[0])===String(val); }); return "<select data-x='"+key+"'>"+(has?"":"<option value='_' selected>Personalizzato</option>")+opzioni(arr,val)+"</select>"; }
 // Barra di formattazione tipo editor: si sceglie l'elemento e lo si formatta
+function colDi(k){ var x=ST.liv[k]; return x.col||ST[LIV_COL[k]]||ST.testo; }
 function barra(){
-var k=UI.liv||"sez", x=ST.liv[k], tit=!!LIV_TIT[k]&&k!=="indice";
-var dims=DIM.indexOf(x.pt)<0?DIM.concat([x.pt]).sort(function(a,b){ return a-b; }):DIM;
-function bt(q,t,tl,st){ return "<button type='button' class='stc-tb"+(x[q]?" on":"")+"' data-t='"+q+"' title='"+tl+"' style='"+st+"'>"+t+"</button>"; }
+var k=UI.liv||"sez", x=ST.liv[k], tit=!!LIV_TIT[k], alCur=x.al||ST.allineaTitoli||"sinistra";
+function bt(q,t,tl,st,on){ return "<button type='button' class='stc-tb"+(on?" on":"")+"' data-t='"+q+"' title='"+tl+"' aria-pressed='"+(on?"true":"false")+"' style='"+(st||"")+"'>"+t+"</button>"; }
+var IC={sinistra:"<svg width='16' height='16' viewBox='0 0 16 16'><path d='M2 3h12M2 6.5h8M2 10h12M2 13.5h8' stroke='currentColor' stroke-width='1.6'/></svg>",
+centro:"<svg width='16' height='16' viewBox='0 0 16 16'><path d='M2 3h12M4 6.5h8M2 10h12M4 13.5h8' stroke='currentColor' stroke-width='1.6'/></svg>",
+destra:"<svg width='16' height='16' viewBox='0 0 16 16'><path d='M2 3h12M6 6.5h8M2 10h12M6 13.5h8' stroke='currentColor' stroke-width='1.6'/></svg>"};
 return "<div class='stc-bar'>"
-+"<select data-t='el' class='stc-el' title='Elemento da formattare'>"+opzioni(LIVELLI.map(function(L){ return [L[0],L[1]]; }),k)+"</select>"
-+"<div class='stc-row'><select data-t='font' class='stc-font' title='Carattere'>"+Object.keys(FONTS).map(function(f){ return "<option value='"+f+"'"+(f===x.font?" selected":"")+" style=\"font-family:"+FONTS[f].css.replace(/"/g,"'")+"\">"+esc(FONTS[f].l)+"</option>"; }).join("")+"</select>"
-+"<select data-t='pt' class='stc-pt' title='Dimensione (punti)'>"+dims.map(function(d){ return "<option value='"+d+"'"+(d===x.pt?" selected":"")+">"+String(d).replace(".",",")+"</option>"; }).join("")+"</select></div>"
-+"<div class='stc-row'>"+bt("b","G","Grassetto","font-weight:700")+bt("i","C","Corsivo","font-style:italic;font-family:Georgia,serif")+bt("s","S","Sottolineato","text-decoration:underline")+bt("u","AA","Tutto maiuscolo","font-size:11px;font-weight:700")
-+"<label class='stc-tcol' title='Colore del testo'><input type='color' data-t='col' value='"+esc(x.col||(k==="det"?ST.sec:k==="prezzo"?ST.prezzo:(k==="prod"||k==="vino"||k==="indice")?ST.testo:ST.tit))+"'><span style='--c:"+esc(x.col||(k==="det"?ST.sec:k==="prezzo"?ST.prezzo:(k==="prod"||k==="vino"||k==="indice")?ST.testo:ST.tit))+"'>A</span></label>"
-+(x.col?"<button type='button' class='stc-tb' data-t='colauto' title='Torna al colore del tema'>↺</button>":"")
-+"<select data-t='al' class='stc-al' title='Allineamento' "+(tit?"":"disabled")+">"+opzioni([["","≡ Come gli altri titoli"],["sinistra","⇤ Sinistra"],["centro","↔ Centro"],["destra","⇥ Destra"]],tit?x.al:"")+"</select></div>"
-+"<div class='stc-row stc-links'><button type='button' class='stc-lk' data-t='tuttifont'>Usa questo carattere ovunque</button><button type='button' class='stc-lk' data-t='resetel'>Ripristina questo elemento</button></div>"
++"<select data-t='el' class='stc-el' aria-label='Elemento da formattare'>"+opzioni(LIVELLI.map(function(L){ return [L[0],L[1]]; }),k)+"</select>"
++"<div class='stc-row'>"
++"<select data-t='font' class='stc-font' aria-label='Carattere'>"+Object.keys(FONTS).map(function(f){ return "<option value='"+f+"'"+(f===x.font?" selected":"")+">"+esc(FONTS[f].l)+"</option>"; }).join("")+"</select>"
++"<input data-t='pt' class='stc-pt' type='number' min='5' max='72' step='0.5' value='"+x.pt+"' list='stc-dims' aria-label='Dimensione in punti' title='Dimensione (pt): scrivi un numero o scegli'>"
++"<datalist id='stc-dims'>"+DIM.map(function(d){ return "<option value='"+d+"'>"; }).join("")+"</datalist>"
++bt("piu","A<sup>+</sup>","Aumenta dimensione","font-size:13px")+bt("meno","A<sup>−</sup>","Riduci dimensione","font-size:11px")
++"</div>"
++"<div class='stc-row'>"
++"<span class='stc-grp'>"+bt("b","G","Grassetto","font-weight:700",x.b)+bt("i","C","Corsivo","font-style:italic;font-family:Georgia,serif",x.i)+bt("s","S","Sottolineato","text-decoration:underline",x.s)+bt("u","AA","Tutto maiuscolo","font-size:10.5px;font-weight:700;letter-spacing:.02em",x.u)+"</span>"
++"<label class='stc-tcol' title='Colore del testo'><input type='color' data-t='col' value='"+esc(colDi(k))+"' aria-label='Colore'><span style='--c:"+esc(colDi(k))+"'>A</span></label>"
++(tit?"<span class='stc-grp'>"+["sinistra","centro","destra"].map(function(a){ return bt("al-"+a,IC[a],"Allinea "+(a==="centro"?"al centro":"a "+a),"",alCur===a); }).join("")+"</span>":"")
++"</div>"
++"<div class='stc-row stc-links'><button type='button' class='stc-lk' data-t='tuttifont'>Usa questo carattere per tutta la carta</button><button type='button' class='stc-lk' data-t='resetel'>Ripristina</button></div>"
 +"</div>";
 }
 function pannello(){
 var mm=valMargini();
 return ""
 +"<details open><summary>Testo</summary><div class='stc-g'><div id='stc-barra' style='width:100%'>"+barra()+"</div>"
-+campo("Allineamento generale dei titoli",sel("allineaTitoli",[["sinistra","A sinistra"],["centro","Centrati"],["destra","A destra"]]))
-+campo("Interlinea",sel("interlinea",[[1.2,"Stretta (1,2)"],[1.3,"1,3"],[1.4,"Normale (1,4)"],[1.5,"1,5"],[1.6,"Ampia (1,6)"],[1.8,"Molto ampia (1,8)"]]))
 +"</div></details>"
 
 +"<details><summary>Cosa stampare</summary><div class='stc-g'>"
@@ -859,6 +873,7 @@ return ""
 +campo("Formato pagina",sel("pagina",Object.keys(PAGINE).map(function(k){ return [k,PAGINE[k].l]; })))
 +"<div class='stc-cols'>"+col("bg","Sfondo")+col("tit","Titoli")+col("testo","Testo")+col("sec","Dettagli")+col("prezzo","Prezzi")+"</div>"
 +campo("Margini",selX("margini",Object.keys(MARGINI).map(function(k){ return [k,MARGINI[k][2]]; }),mm))
++campo("Interlinea",sel("interlinea",[[1.2,"Stretta"],[1.4,"Normale"],[1.6,"Ampia"],[1.8,"Molto ampia"]]))
 +campo("Spazi tra i blocchi",selX("spazi",Object.keys(SPAZI).map(function(k){ return [k,SPAZI[k][1]]; }),valSpazi()))
 +campo("Prezzo",selX("prezzo",PREZZI,ST.valuta+"|"+ST.decimali))
 +campo("Separatori",selX("sep",[["-","Nessuno"],["p","Puntini fino al prezzo"],["l","Linea tra i produttori"],["pl","Puntini e linee"]],valSep()))
@@ -921,7 +936,11 @@ var CSS_UI=""
 +"#stc-ov .stc-bar select{height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;background:#fff;color:"+BLU+";font:inherit;font-size:13px;padding:0 6px}"
 +"#stc-ov .stc-el{width:100%;font-weight:700}"
 +"#stc-ov .stc-row{display:flex;gap:5px;align-items:center}"
-+"#stc-ov .stc-font{flex:1;min-width:0}#stc-ov .stc-pt{width:66px}#stc-ov .stc-al{flex:1;min-width:0}"
++"#stc-ov .stc-font{flex:1;min-width:0}"
++"#stc-ov .stc-pt{width:58px;height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;font:inherit;font-size:13px;text-align:center;color:"+BLU+";background:#fff;padding:0 2px}"
++"#stc-ov .stc-grp{display:inline-flex}#stc-ov .stc-grp .stc-tb{border-radius:0;margin-left:-1px}#stc-ov .stc-grp .stc-tb:first-child{border-radius:6px 0 0 6px;margin-left:0}#stc-ov .stc-grp .stc-tb:last-child{border-radius:0 6px 6px 0}"
++"#stc-ov .stc-tb{display:inline-flex;align-items:center;justify-content:center}#stc-ov .stc-tb sup{font-size:.65em;margin-left:1px}"
++"#stc-ov .stc-row{flex-wrap:wrap}"
 +"#stc-ov .stc-tb{width:32px;height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;background:#fff;color:"+BLU+";cursor:pointer;font-size:14px;flex-shrink:0}"
 +"#stc-ov .stc-tb.on{background:"+BLU+";color:"+CREMA+";border-color:"+BLU+"}"
 +"#stc-ov .stc-tcol{position:relative;width:32px;height:32px;flex-shrink:0;cursor:pointer}"
@@ -1029,19 +1048,21 @@ function disegnaBarra(){ var b=document.getElementById("stc-barra"); if(b) b.inn
 function barraAzione(t,ev){
 var q=t.getAttribute("data-t"), k=UI.liv||"sez", x=ST.liv[k];
 if(q==="el"){ UI.liv=t.value; disegnaBarra(); return; }
-if(q==="font") x.font=t.value;
-else if(q==="pt") x.pt=parseFloat(t.value);
-else if(q==="al") x.al=t.value;
-else if(q==="col"){ x.col=t.value; if(ev==="input"){ var sp=t.nextElementSibling; if(sp){ sp.style.setProperty("--c",t.value); sp.className=""; } cambiato(); return; } }
-else if(q==="colauto") x.col="";
+if(q==="pt"){ var n=parseFloat(String(t.value).replace(",",".")); if(!(n>=5&&n<=72)) return; x.pt=Math.round(n*2)/2; if(ev==="input"){ cambiato(); return; } }
+else if(q==="font") x.font=t.value;
+else if(q==="piu"||q==="meno"){ var nx=DIM.filter(function(d){ return q==="piu"?d>x.pt:d<x.pt; }); x.pt=nx.length?(q==="piu"?nx[0]:nx[nx.length-1]):x.pt; }
+else if(q.indexOf("al-")===0) x.al=q.slice(3);
+else if(q==="col"){ x.col=t.value; var sp=t.nextElementSibling; if(sp) sp.style.setProperty("--c",t.value); cambiato(); return; }
 else if(q==="b"||q==="i"||q==="s"||q==="u") x[q]=!x[q];
-else if(q==="tuttifont"){ Object.keys(ST.liv).forEach(function(n){ ST.liv[n].font=x.font; }); if(typeof notify==="function") notify("Carattere applicato a tutti gli elementi"); }
+else if(q==="tuttifont"){ Object.keys(ST.liv).forEach(function(n){ ST.liv[n].font=x.font; }); if(typeof notify==="function") notify("Carattere applicato a tutta la carta"); }
 else if(q==="resetel"){ ST.liv[k]=LIV_DEF()[k]; }
+var foc=document.activeElement&&document.activeElement.getAttribute&&document.activeElement.getAttribute("data-t");
 disegnaBarra(); cambiato();
+if(foc){ var f=document.querySelector("#stc-barra [data-t='"+foc+"']"); if(f) f.focus(); }
 }
 pan.addEventListener("input",function(e){
 var t=e.target;
-if(t.getAttribute("data-t")==="col"){ barraAzione(t,"input"); return; }
+var dt=t.getAttribute("data-t"); if(dt==="col"||dt==="pt"){ barraAzione(t,"input"); return; }
 if(t.hasAttribute("data-o")&&t.type!=="checkbox"&&t.tagName!=="SELECT") leggi(t);
 else if(t.hasAttribute("data-ren")){ var li=t.closest("li"), k=li.getAttribute("data-k"), E=elenco(li.getAttribute("data-l")), v=t.value.trim(); if(v&&v!==E.lbl(k)) E.nomi[k]=v; else delete E.nomi[k]; cambiato(); }
 });
