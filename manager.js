@@ -5795,7 +5795,6 @@ function renderOrdini(){
       <span>${ic("clipboard")} Ordini Fornitore (${ordiniAttivi.length} aperti, ${ordiniAttesa.length} in attesa)</span>
       <div style="display:flex;gap:8px">
         ${selMode!=='ordini'?`<button class="btn-outline btn-sm" onclick="enterSel('ordini')" style="border-color:rgba(59,130,246,.5);color:#93c5fd">${ic("checkCircle")} Selezione multipla</button>`:''}
-        <button class="btn-outline btn-sm" onclick="_pulisciDateOrdiniImportati()" title="Rimuove date arrivo/carico errate dagli ordini importati" style="border-color:rgba(255,69,58,.3);color:#FF453A;font-size:11px">${ic("sparkle")} Pulisci date import</button>
         ${typeof xiCarica==="function"?`<label class="btn-outline btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px" title="Crea ordini e schede vino da un file Excel (un foglio per fornitore)">${ic("list")} Importa Excel<input type="file" accept=".xlsx,.xls,.ods,.csv" onchange="xiCarica(event)" style="display:none"></label>`:''}
         <button class="btn-primary" onclick="apriOrdineModal(null)">${ic("plus")} Nuovo Ordine</button>
       </div>
@@ -8020,46 +8019,6 @@ function whatsappOrdine(id) {
   window.open(url, '_blank');
   const _ow = orders.find(x => x.id === id) || _promuoviBozzaSb(id);
   if(_ow){ _ow.inviatoVia = _ow.inviatoVia === 'email' ? 'entrambi' : 'whatsapp'; _ow.dataInvio = _ow.dataInvio || today(); scheduleSave(); render(); }
-}
-
-function _pulisciDateOrdiniImportati(){
-  // S7/S8 FIX: la soglia non è più hardcoded. L'utente indica la data limite
-  // oltre la quale le date sono considerate reali (non da import automatico).
-  // Default = oggi, così "pulisci" rimuove date di arrivo/carico future sospette.
-  const defaultSoglia = today();
-  const input = prompt(
-    "Rimuovi date arrivo/carico sospette dagli ordini NON ancora caricati.\n\n" +
-    "Inserisci la data limite (YYYY-MM-DD).\n" +
-    "Verranno azzerate le date ≤ questa data sugli ordini con stato 'attesa'.\n\n" +
-    "Lascia vuoto per usare oggi come soglia.",
-    defaultSoglia
-  );
-  if(input === null) return; // annullato
-  const soglia = (input.trim() || defaultSoglia);
-  // Validazione formato data
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(soglia)){
-    notify("Formato data non valido (usa YYYY-MM-DD)","err");
-    return;
-  }
-  let n = 0;
-  orders = orders.map(o => {
-    const updated = {...o};
-    let changed = false;
-    // Se dataArrivo ≤ soglia e l'ordine NON è stato ricevuto tramite ricezione reale → pulisci
-    if(o.dataArrivo && o.dataArrivo <= soglia && o.stato !== "caricato") {
-      updated.dataArrivo = "";
-      changed = true;
-    }
-    // Se dataCarico ≤ soglia su ordini non caricati → pulisci
-    if(o.dataCarico && o.dataCarico <= soglia && o.stato !== "caricato") {
-      updated.dataCarico = "";
-      changed = true;
-    }
-    if(changed) n++;
-    return updated;
-  });
-  if(n > 0){ scheduleSave(); render(); notify(`Corrette le date su ${n} ordin${n===1?"e":"i"} (soglia: ${soglia})`); }
-  else notify(`Nessuna data da correggere trovata con soglia ${soglia}`);
 }
 
 function exportStoricoOrdiniCSV(){
