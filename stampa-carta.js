@@ -237,7 +237,8 @@ return window._cbRispetta(r,{prezzo:num(w.raw.prezzoCarta),giac:num(w.raw.giacen
 function costruisci(opt){
 var all=raccogli(!!opt.anteprima);
 var calici=all.filter(function(w){ return w.cal>0||(w.sfuso&&w.quart>0); });
-var bott=all.filter(function(w){ return !w.sfuso; });
+// Bottiglie senza prezzo in carta restano fuori (niente "su richiesta"), come sul sito
+var bott=all.filter(function(w){ return !w.sfuso&&w.bt>0; });
 if(opt.breve) bott=bott.filter(cartaBreve(all,opt.regole));
 var nome=(typeof CONFIG!=="undefined"&&CONFIG&&CONFIG.nomeLocale)||"Furia";
 
