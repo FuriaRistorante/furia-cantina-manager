@@ -12,7 +12,10 @@
 // ordine e nomi delle sezioni, ordine di nazioni / regioni / formati (anche
 // nascondendole), ordine di produttori e vini, caratteri, colori, grandezza del
 // testo, interlinea, spaziature, formato pagina e margini, elementi da mostrare.
-// Anteprima dal vivo a destra. Le scelte restano salvate su questo browser
+// Anteprima dal vivo a destra. Le scelte si salvano da sole nel database
+// (tabella cm_settings, riga "<utente>:stampa_carta"), uguali su tutti i
+// computer; copia locale nel browser per l'apertura immediata e l'offline.
+// (Prima: salvate solo su questo browser
 // (localStorage, chiave <prefisso>stampa_carta_opt); "Stile Furia" ripristina.
 // Usa i vini già caricati in memoria dal Cantina Manager (variabile wines)
 // con le stesse regole della carta pubblica: solo vini con giacenza > 0.
@@ -257,6 +260,30 @@ return d;
 }
 function caricaOpt(){ try{ return completa(JSON.parse(localStorage.getItem(lsk())||"null")); }catch(e){ return DEF(); } }
 function salvaOpt(o){ try{ localStorage.setItem(lsk(),JSON.stringify(o)); }catch(e){} }
+// ── Salvataggio condiviso nel database ──
+function dbKey(){ var u="furia"; try{ if(typeof _effectiveDbUser==="function") u=_effectiveDbUser()||u; }catch(e){} return u+":stampa_carta"; }
+function dbOk(){ return typeof _sb!=="undefined"&&!!_sb; }
+function statoSync(t,err){ var e=document.getElementById("stc-sync"); if(e){ e.textContent=t; e.style.color=err?"#C0392B":""; } }
+function leggiDb(){
+if(!dbOk()) return Promise.resolve(undefined);
+return _sb.from("cm_settings").select("data").eq("user_id",dbKey()).then(function(r){
+if(r.error) throw r.error;
+var d=r.data&&r.data[0]&&r.data[0].data; return (d&&d.stampaCarta)||null;
+});
+}
+var tDb=null, dbSeq=0;
+function scriviDb(subito){
+if(!dbOk()){ statoSync("Salvato solo su questo browser (database non raggiungibile)",true); return; }
+clearTimeout(tDb); statoSync("Salvataggio…");
+tDb=setTimeout(function(){
+var n=++dbSeq, dati=JSON.parse(JSON.stringify(ST));
+_sb.from("cm_settings").upsert({user_id:dbKey(),data:{stampaCarta:dati,ts:Date.now()}},{onConflict:"user_id"}).then(function(r){
+if(n!==dbSeq) return;
+if(r.error){ console.warn("[stampa carta] salvataggio:",r.error.message); statoSync("Non salvato nel database: riprova",true); }
+else statoSync("Salvato per tutti i computer ✓");
+},function(e){ if(n===dbSeq){ console.warn("[stampa carta] salvataggio:",e); statoSync("Non salvato nel database: riprova",true); } });
+},subito?0:700);
+}
 
 // ── Utilità ──────────────────────────────────────────────────────────────────
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
@@ -810,7 +837,7 @@ j=Math.max(0,Math.min(a.length,j));
 a.splice(j,0,k);
 E.set(a); disegnaElenco(id); cambiato();
 }
-function cambiato(){ salvaOpt(ST); programmaAnteprima(); }
+function cambiato(){ salvaOpt(ST); scriviDb(); programmaAnteprima(); }
 
 function opzioni(arr,sel){ return arr.map(function(p){ return "<option value='"+esc(p[0])+"'"+(String(sel)===String(p[0])?" selected":"")+">"+esc(p[1])+"</option>"; }).join(""); }
 function campo(lbl,inner,full){ return "<div class='stc-f"+(full?" stc-full":"")+"'><span>"+lbl+"</span>"+inner+"</div>"; }
@@ -901,6 +928,7 @@ var CSS_UI=""
 +"#stc-ov .stc-top{padding:20px 20px 10px}"
 +"#stc-ov .stc-top h2{font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0}"
 +"#stc-ov .stc-top p{font-size:12.5px;color:#3A43AA;margin:5px 0 0}"
++"#stc-ov .stc-top p.stc-sync{font-size:11.5px;color:#30a46c;margin-top:4px}"
 +"#stc-ov .stc-scroll{flex:1;overflow:auto;padding:0 20px 10px}"
 +"#stc-ov details{border-top:1px solid rgba(28,38,154,.16)}"
 +"#stc-ov summary{cursor:pointer;padding:11px 0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;list-style:none;display:flex;justify-content:space-between}"
@@ -1012,7 +1040,7 @@ if(!document.getElementById("stc-css")){ var s=document.createElement("style"); 
 var o=document.createElement("div");
 o.id="stc-ov";
 o.innerHTML="<div class='stc-box' role='dialog' aria-modal='true' aria-label='Stampa carta vini'>"
-+"<div class='stc-side'><div class='stc-top'><h2>Stampa carta vini</h2><p>Personalizza a sinistra, controlla l'anteprima a destra, poi <b>Crea PDF</b> e scegli <b>Salva come PDF</b>. Le scelte restano salvate.</p></div>"
++"<div class='stc-side'><div class='stc-top'><h2>Stampa carta vini</h2><p>Personalizza a sinistra, controlla l'anteprima a destra, poi <b>Crea PDF</b> e scegli <b>Salva come PDF</b>.</p><p class='stc-sync' id='stc-sync'>Carico le impostazioni…</p></div>"
 +"<div class='stc-scroll' id='stc-pan'>"+pannello()+"</div>"
 +"<div class='stc-bot'><button type='button' id='stc-go'>Crea PDF</button><button type='button' id='stc-reset' title='Torna allo stile della carta online di Furia'>Stile Furia</button><button type='button' id='stc-x'>Chiudi</button></div></div>"
 +"<div class='stc-prev'><div class='stc-ph'><span id='stc-pinfo'>Anteprima</span><span class='stc-pz'><button type='button' data-z='-1' title='Rimpicciolisci'>−</button><button type='button' data-z='0' title='Adatta'>⤢</button><button type='button' data-z='1' title='Ingrandisci'>+</button></span></div>"
@@ -1114,7 +1142,7 @@ window.addEventListener("resize",scalaAnteprima);
 document.getElementById("stc-x").onclick=chiudi;
 document.getElementById("stc-reset").onclick=function(){
 var m=modo(), z=zero();
-ST=DEF(); salvaOpt(ST);
+ST=DEF(); salvaOpt(ST); scriviDb(true);
 pan.innerHTML=pannello();
 var r=document.getElementById("stc-m"); if(r) r.value=m;
 var zz=document.getElementById("stc-zero"); if(zz) zz.checked=z;
@@ -1135,6 +1163,23 @@ stampa(html);
 });
 };
 anteprima();
+// Allinea con il database: vince la versione salvata online; se online non
+// c'è ancora nulla, si carica la configurazione di questo browser.
+var locale=null; try{ locale=localStorage.getItem(lsk()); }catch(e){}
+leggiDb().then(function(rem){
+if(!document.getElementById("stc-ov")) return;
+if(rem===undefined){ statoSync("Salvato solo su questo browser (database non raggiungibile)",true); return; }
+if(rem){
+var nuovo=completa(rem);
+if(JSON.stringify(nuovo)!==JSON.stringify(ST)){
+var m=modo(), z=zero(); ST=nuovo; salvaOpt(ST);
+pan.innerHTML=pannello(); var r=document.getElementById("stc-m"); if(r) r.value=m; var zz=document.getElementById("stc-zero"); if(zz) zz.checked=z;
+disegnaElenchi(); programmaAnteprima();
+}
+statoSync("Salvato per tutti i computer ✓");
+} else if(locale){ scriviDb(true); }
+else statoSync("Stile Furia · le modifiche si salvano per tutti i computer");
+},function(e){ console.warn("[stampa carta] lettura:",e); statoSync("Impostazioni online non lette: uso quelle di questo browser",true); });
 }
 
 window.apriStampaCarta=apri;
