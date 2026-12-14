@@ -13,6 +13,7 @@
    Ricavo: vendite da cassa (Tebi) se inserite, altrimenti stimato dal consumo × prezzo.
    Analisi (costi, ricavi, margini) SEMPRE IVA esclusa; la spesa acquisti è mostrata anche IVA inclusa. */
 "use strict";
+function hj(s){return h(JSON.stringify(String(s??'')))} // stringa JS sicura dentro onclick/onchange (apostrofi, virgolette, backslash)
 var bar = [], _barBase = [], _barTableOk = true;
 var barUi = { tab:"riepilogo", per:"mese", da:"", a:"", cat:"tutte", q:"", contaData:"", cassaData:"" };
 const BAR_CAUSALI = ["Staff","Omaggio cliente","Cucina","Rottura / perdita","Degustazione","Altro"];
@@ -554,8 +555,8 @@ function _barProdottiUi(catSel){
   const ix = _barIndex(prods), t = today(), cat = barUi.cat, S = BAR_SCHEDA[cat];
   const th = (l,al) => _barTh(l,al||"left");
   const td = (x,st) => `<td style="padding:6px 8px;${st||""}">${x}</td>`;
-  const inp = (p,f,v,step,w,ph) => { const auto = !v && ph!=null && ph!==""; return `<input type="number" class="form-input" style="width:${w||80}px;padding:4px 6px${auto?";color:var(--txt3)":""}" min="0" step="${step}" value="${v||ph||""}"${auto?` title="Calcolato in automatico: scrivi un valore per correggerlo, svuota per tornare all'automatico"`:""} onchange="barSetProd('${h(p.id)}','${f}',this.value)">`; };
-  const sel = (p,f,opts,cur,w) => `<select class="form-select" style="width:${w||120}px;padding:4px 6px" onchange="barSetProd('${h(p.id)}','${f}',this.value)">${opts.map(([k,l])=>`<option value="${k}" ${cur===k?"selected":""}>${l}</option>`).join("")}</select>`;
+  const inp = (p,f,v,step,w,ph) => { const auto = !v && ph!=null && ph!==""; return `<input type="number" class="form-input" style="width:${w||80}px;padding:4px 6px${auto?";color:var(--txt3)":""}" min="0" step="${step}" value="${v||ph||""}"${auto?` title="Calcolato in automatico: scrivi un valore per correggerlo, svuota per tornare all'automatico"`:""} onchange="barSetProd(${hj(p.id)},'${f}',this.value)">`; };
+  const sel = (p,f,opts,cur,w) => `<select class="form-select" style="width:${w||120}px;padding:4px 6px" onchange="barSetProd(${hj(p.id)},'${f}',this.value)">${opts.map(([k,l])=>`<option value="${k}" ${cur===k?"selected":""}>${l}</option>`).join("")}</select>`;
   const aDose = p => p.unita==="dose"||p.unita==="bicchiere";
   const dash = `<span style="color:var(--txt4)">—</span>`;
   const C = {
@@ -576,9 +577,9 @@ function _barProdottiUi(catSel){
     scorta:[`<span title="Sotto questa giacenza il prodotto compare in &quot;Da riordinare&quot;. Se lasci 0 è automatica: 1 fusto, 1-2 bottiglie di spirits, per gli altri circa un terzo dell'ultimo ordine.">Scorta min. ⓘ</span>`,"left", p=>td(inp(p,"scortaMin",p.scortaAuto?"":p.scortaMin,"1",60,p.scortaAuto?p.scortaMin:""))],
     giac:  [cat==="birre"?"Giacenza pz":cat.startsWith("keg")?"Giacenza fusti":"Giacenza","right", p=>td(p.inArrivo? dash : _barPz(_barGiac(ix.get(p.id),t).g),"text-align:right")],
     att:   ["","right", p=>td(`<div style="display:flex;gap:4px;justify-content:flex-end">
-      <button class="btn-outline btn-sm" title="Modifica scheda" onclick="barModificaProd('${h(p.id)}')">${ic("edit")}</button>
-      <button class="btn-outline btn-sm" title="${p.attivo?"Nascondi dalle liste (resta nei conti)":"Riattiva"}" onclick="barSetProd('${h(p.id)}','attivo',${!p.attivo})">${p.attivo?ic("eye"):ic("refresh")}</button>
-      <button class="btn-outline btn-sm" title="Elimina prodotto" onclick="barEliminaProd('${h(p.id)}')">${ic("trash")}</button></div>`,"text-align:right;white-space:nowrap")]
+      <button class="btn-outline btn-sm" title="Modifica scheda" onclick="barModificaProd(${hj(p.id)})">${ic("edit")}</button>
+      <button class="btn-outline btn-sm" title="${p.attivo?"Nascondi dalle liste (resta nei conti)":"Riattiva"}" onclick="barSetProd(${hj(p.id)},'attivo',${!p.attivo})">${p.attivo?ic("eye"):ic("refresh")}</button>
+      <button class="btn-outline btn-sm" title="Elimina prodotto" onclick="barEliminaProd(${hj(p.id)})">${ic("trash")}</button></div>`,"text-align:right;white-space:nowrap")]
   };
   const keg = ["prod","forn","dosecl","resaP","nDosi","prezzo","costo","cu","mg","scorta","giac","att"];
   const cols = {
@@ -640,7 +641,7 @@ function barModificaProd(id){
       ${f("Fornitore",`<input id="bpm-forn" class="form-input" value="${h(p.fornitore||"")}">`)}
     </div><div style="font-size:12px;color:var(--txt4);margin-top:12px">Il collegamento con gli ordini resta invariato: conte, uscite e carichi già registrati non si perdono.</div></div>
     <div class="modal-footer"><button class="btn-outline" onclick="document.getElementById('bar-prod-modal').remove()">Annulla</button>
-      <button class="btn-primary" onclick="barSalvaProd('${h(p.id)}')">Salva</button></div></div>`;
+      <button class="btn-primary" onclick="barSalvaProd(${hj(p.id)})">Salva</button></div></div>`;
   document.body.appendChild(bd);
 }
 async function barSalvaProd(id){
