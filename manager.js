@@ -310,15 +310,19 @@ function _movWineLabel(w){
 
 const PREZZO_CARTA_MIN = 30;    // prezzo carta minimo (€)
 const PREZZO_CARTA_IVA = 0.10;  // IVA applicata al prezzo carta
+// Il prezzo in carta si calcola sul prezzo di LISTINO (prima degli sconti
+// fornitore); il costo scontato resta per margini e valore di magazzino.
+// Senza listino noto si ripiega sul costo.
+function _basePrezzoCarta(w){ return parseFloat(w?.prezzoListino)||parseFloat(w?.prezzoAcq)||0; }
 function _getMolt(w){
-  const p = parseFloat(w.prezzoAcq)||0;
+  const p = _basePrezzoCarta(w);
   if(p <= 15) return 3.0;
   if(p <= 18) return 2.7;
   if(p <= 21) return 2.4;
   return 2.0;
 }
 function _calcPrezzoCartaSuggerito(w){
-  const p = parseFloat(w.prezzoAcq)||0;
+  const p = _basePrezzoCarta(w);
   if(!p) return null;
   const lordo = Math.round(p * _getMolt(w) * (1 + PREZZO_CARTA_IVA) * 100) / 100; // centesimi: evita 49.500000001
   let n = Math.max(PREZZO_CARTA_MIN, Math.ceil(lordo)); // arrotonda all'euro superiore, minimo €30
@@ -327,7 +331,7 @@ function _calcPrezzoCartaSuggerito(w){
   return n;
 }
 function _getMoltLabel(w){
-  const p = parseFloat(w.prezzoAcq)||0;
+  const p = _basePrezzoCarta(w);
   const sug = _calcPrezzoCartaSuggerito(w);
   if(sug && sug === PREZZO_CARTA_MIN && Math.ceil(Math.round(p * _getMolt(w) * (1 + PREZZO_CARTA_IVA) * 100) / 100) < PREZZO_CARTA_MIN) return `minimo €${PREZZO_CARTA_MIN}`;
   if(p <= 15) return "×3.0 (≤ €15) + IVA 10%";
@@ -707,7 +711,7 @@ function calcValoreCarta(w){return (parseFloat(w.prezzoCarta)||0)*(parseInt(w.gi
 // prezzoAcqLotto, altrimenti ripiega sul costo corrente della scheda (potenz.
 // svalutato → vedi diagnostica "Classifica Fornitori" in Plancia). Unico punto
 // di verita': ogni consumer (P&L, plancia, export) deve passare da qui.
-function costoCarico(m,w){ return parseFloat(m?.prezzoAcqLotto)||parseFloat(w?.prezzoAcq)||0; }
+function costoCarico(m,w){ if(m?.omaggio) return 0; return parseFloat(m?.prezzoAcqLotto)||parseFloat(w?.prezzoAcq)||0; } // omaggio = costo 0 vero, non "prezzo mancante"
 // Costo netto di una riga d'ordine: listino meno sconto di riga e sconto
 // fornitore sull'ordine (stessa formula del totale ordine). Sconto 100% = omaggio.
 function _nettoSconti(base,r,ordine){
@@ -3818,8 +3822,8 @@ function _plCompute(){
     const w=wineMap[m.wineId];
     const key=((m.fornitore||w?.distributore||"").trim())||"Fornitore Sconosciuto";
     const pLot=_pf(m.prezzoAcqLotto);
-    const lotMissing=pLot<=0;
-    const p=pLot||_pf(w?.prezzoAcq);
+    const lotMissing=pLot<=0&&!m.omaggio;
+    const p=m.omaggio?0:(pLot||_pf(w?.prezzoAcq));
     const iva=(parseInt(w?.iva)||22)/100;
     const q=parseInt(m.qty)||0;
     const imp=p*(1+iva)*q;
@@ -7279,6 +7283,7 @@ function confermaRicezioneOrdine(){
       distributore: wine.distributore || fornitureName,
       giacenza: (parseInt(wine.giacenza)||0) + qtyArr,
       prezzoAcq: pAcq||wine.prezzoAcq, // omaggio (costo 0): resta il costo della scheda
+      prezzoListino: parseFloat(r.prezzoAcq)||parseFloat(wine.prezzoListino)||0, // listino: base del prezzo in carta
       lots: [...(wine.lots||[]), newLot],
     };
     wines = wines.map(w => w.id === updatedWine.id ? updatedWine : w);
@@ -7286,7 +7291,7 @@ function confermaRicezioneOrdine(){
     wine = updatedWine;
 
     movements.unshift({id:uid(),wineId:wine.id,wineName:wine.nome,produttore:wine.produttore,nazione:wine.nazione||"",
-      tipo:"carico",qty:qtyArr,data:dataArrivo,fattura,prezzoAcqLotto:pAcq,
+      tipo:"carico",qty:qtyArr,data:dataArrivo,fattura,prezzoAcqLotto:pAcq,omaggio:(parseFloat(r.scontoRef)||0)>=100,
       origine:"ordine",ordineId:ordine?.id||ricezioneModalData.ordineId||"",
       fornitore:fornitureName,note:"Da ordine "+ordine?.dataOrdine,ts:Date.now()});
 
@@ -7402,13 +7407,14 @@ function confermaRicezioneGlobale(){
         distributore: wine.distributore || fornitureName,
         giacenza:(parseInt(wine.giacenza)||0)+qty,
         prezzoAcq:pAcq||wine.prezzoAcq, // omaggio (costo 0): resta il costo della scheda
+        prezzoListino: parseFloat(r.prezzoAcq)||parseFloat(wine.prezzoListino)||0, // listino: base del prezzo in carta
         lots:[...(wine.lots||[]),newLot],
       };
       wines=wines.map(w=>w.id===updatedWine.id?updatedWine:w);
       wine=updatedWine;
 
       newMovsGlob.push({id:uid(),wineId:wine.id,wineName:wine.nome,produttore:wine.produttore,nazione:wine.nazione||"",
-        tipo:"carico",qty,data:dataArrivo,fattura,prezzoAcqLotto:pAcq,
+        tipo:"carico",qty,data:dataArrivo,fattura,prezzoAcqLotto:pAcq,omaggio:(parseFloat(r.scontoRef)||0)>=100,
         origine:"ordine",ordineId:ordine.id||"",
         fornitore:fornitureName,note:"Da ordine "+ordine.dataOrdine,ts:Date.now()});
       totRef++;
@@ -8516,10 +8522,11 @@ function updateModalCalc(){
   const giac=parseInt(document.getElementById("mf-giacenza")?.value)||0;
   const costoIva=pAcq*(1+iva/100);
   // formula suggerita: fascia su prezzoAcq con IVA inclusa
-  const _wTmp = {prezzoAcq: pAcq, iva, nome: document.getElementById("mf-nome")?.value||"", formato: _fmtParse(document.getElementById("mf-formato")?.value).formato};
+  const _wTmp = {prezzoAcq: pAcq, prezzoListino: parseFloat(modalWine?.prezzoListino)||0, iva, nome: document.getElementById("mf-nome")?.value||"", formato: _fmtParse(document.getElementById("mf-formato")?.value).formato};
   const molt = _getMolt(_wTmp);
-  const cartaSuggerita = pAcq>0 ? Math.ceil(costoIva * molt) : null;
-  const cartaSuggeritaLabel = pAcq>0 ? _getMoltLabel(_wTmp) : "";
+  const _baseC = _basePrezzoCarta(_wTmp); // listino se noto, altrimenti costo
+  const cartaSuggerita = _baseC>0 ? Math.ceil(_baseC*(1+iva/100) * molt) : null;
+  const cartaSuggeritaLabel = _baseC>0 ? _getMoltLabel(_wTmp) : "";
   const marg=carta&&costoIva?carta-costoIva:null;
   const margP=carta&&costoIva?((carta-costoIva)/carta)*100:null;
   const val=pAcq*giac; // valore stimato al costo nel modal (lotti non ancora salvati)
@@ -8562,7 +8569,7 @@ function applyCartaSuggerita(){
   const formato=_fmtParse(document.getElementById("mf-formato")?.value).formato;
   // S3+S4: usa _calcPrezzoCartaSuggerito (Math.ceil, euro intero) — formula unica coerente
   // con _applyPrezzoCartaSuggerito globale; String() evita virgola locale di fmtN
-  const suggerito=_calcPrezzoCartaSuggerito({prezzoAcq:pAcq,iva,nome,formato});
+  const suggerito=_calcPrezzoCartaSuggerito({prezzoAcq:pAcq,prezzoListino:parseFloat(modalWine?.prezzoListino)||0,iva,nome,formato});
   const inp=document.getElementById("mf-prezzoCarta");
   if(inp&&suggerito){inp.value=String(suggerito);inp._userEdited=false;updateModalCalc();}
 }
@@ -9062,7 +9069,7 @@ function backfillCostiLotto(apply=false){
 
   const patch=new Map(), irr=[];
   movements.forEach(m=>{
-    if(m.deleted||m.tipo!=="carico"||_n(m.prezzoAcqLotto)>0) return;
+    if(m.deleted||m.tipo!=="carico"||m.omaggio||_n(m.prezzoAcqLotto)>0) return;
     const w=wineMap[m.wineId]; const r=resolve(m,w);
     if(r) patch.set(m.id,{...r,fornitore:(m.fornitore||w?.distributore||"?"),wine:m.wineName,qty:_n(m.qty),fallback:_n(w?.prezzoAcq)});
     else irr.push({id:m.id,vino:m.wineName,data:m.data,fattura:m.fattura||"",fornitore:(m.fornitore||w?.distributore||"?")});
