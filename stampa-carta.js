@@ -1,11 +1,11 @@
 // ─── STAMPA CARTA VINI (PDF) ──────────────────────────────────────────────────
 // Genera dalla cantina la carta vini stampabile, con l'estetica della carta
 // online di Furia: fondo crema #E9EAE4, tutto in blu #1C269A, Helvetica (come il sito),
-// titoli in maiuscolo, filo blu sottile. Si salva in PDF dalla finestra di
+// titoli in maiuscolo, nessun filo divisorio. Si salva in PDF dalla finestra di
 // stampa ("Salva come PDF").
-// Ordine canonico da carta di alta ristorazione:
-//   copertina → al calice → bollicine → bianchi → macerati → rosati → rossi →
-//   dolci e passiti → liquorosi → mezze bottiglie → litro → magnum e grandi formati
+// Ordine e nomi delle sezioni come la carta online:
+//   copertina → indice → al calice → bolle → bianchi → macerati → rosati → rossi →
+//   dolci → passiti → liquorosi → altri formati (grandi formati, litro, mezze)
 // e dentro ogni tipologia: paese → regione (da nord a sud / ordine classico
 // francese) → produttore A-Z (senza "Domaine", "Château"…) → vino → annata.
 // Usa i vini già caricati in memoria dal Cantina Manager (variabile wines)
@@ -19,6 +19,8 @@ var BLU="#1C269A", BLU2="#3A43AA", BLU3="#6C72BD", CREMA="#E9EAE4";
 var BOLLE=["Champagne","Champagne Rosè","Champagne Rosé","Metodo Classico","Metodo Classico Rosato",
 "Rifermentato","Rifermentato Rosso","Rifermentato Rosato","Col Fondo","Colfondo","Ancestrale",
 "Metodo Charmat","Charmat","Sidro","Sidro di Pera","Petillant","Pétillant","Spumante","Bolle"];
+// Stesse categorie ed etichette della carta online (carta.js): Bolle, Dolci e
+// Passiti separati, un'unica sezione "Altri formati".
 function tipo(t){
 if(BOLLE.indexOf(t)>-1) return "Spumante";
 if(t==="Bianco"||t==="Bianchi") return "Bianco";
@@ -26,18 +28,20 @@ if(t==="Rosso"||t==="Rossi") return "Rosso";
 if(t==="Rosato"||t==="Rosati") return "Rosato";
 if(t==="Macerato"||t==="Macerati"||t==="Orange") return "Macerato";
 if(t==="Naturale") return "Naturale";
-if(t==="Dolce"||t==="Vino Dolce"||t==="Passito"||t==="Passito rosso") return "Dolce";
+if(t==="Passito"||t==="Passito rosso") return "Passito";
+if(t==="Dolce"||t==="Vino Dolce") return "Dolce";
 if(t==="Liquoroso"||t==="Vino Liquoroso"||t==="Ossidativo"||t==="Vino Ossidativo") return "Liquoroso";
 if(t==="Vermouth"||t==="Amaro"||t==="Amari") return "Vermouth";
 return "Altro";
 }
-var TIPI=["Spumante","Bianco","Macerato","Rosato","Rosso","Naturale","Dolce","Liquoroso","Vermouth","Altro"];
-var TIPI_L={Spumante:"Bollicine",Bianco:"Bianchi",Macerato:"Macerati",Rosato:"Rosati",Rosso:"Rossi",
-Naturale:"Naturali",Dolce:"Dolci e passiti",Liquoroso:"Liquorosi",Vermouth:"Vermouth e amari",Altro:"Altri vini"};
+var TIPI=["Spumante","Bianco","Macerato","Rosato","Rosso","Naturale","Dolce","Passito","Liquoroso","Vermouth","Altro"];
+var TIPI_L={Spumante:"Bolle",Bianco:"Bianchi",Macerato:"Macerati",Rosato:"Rosati",Rosso:"Rossi",
+Naturale:"Naturali",Dolce:"Dolci",Passito:"Passiti",Liquoroso:"Liquorosi",Vermouth:"Vermouth e amari",Altro:"Altro"};
+// Dentro "Altri formati" lo stesso ordine del sito: grandi formati, litro, mezze.
 var FORMATI=[
-{k:"mezze",l:"Mezze bottiglie",t:function(f){return f<0.75;}},
+{k:"grandi",l:"Grandi formati",t:function(f){return f>=1.5;}},
 {k:"litro",l:"Litro",t:function(f){return f>0.75&&f<1.5;}},
-{k:"grandi",l:"Magnum e grandi formati",t:function(f){return f>=1.5;}}
+{k:"mezze",l:"Mezze bottiglie",t:function(f){return f<0.75;}}
 ];
 var FMT_NOMI={0.1875:"Piccola",0.25:"Quarto",0.375:"Mezza",0.5:"0,50 L",1:"Litro",1.5:"Magnum",
 2:"Jéroboam",2.25:"Marie-Jeanne",3:"Doppia Magnum",4.5:"Réhoboam",5:"5 L",6:"Mathusalem",
@@ -153,6 +157,15 @@ return out;
 }
 
 // ── Render ───────────────────────────────────────────────────────────────────
+// La carta esce come "flusso" di blocchi (titolo sezione, nazione, regione,
+// produttore, riga al calice, note legali). impagina() li dispone poi su pagine
+// A4 vere, misurando ogni blocco: cosi' si sanno i numeri di pagina (indice e
+// piede), i titoli non restano soli in fondo al foglio e una tipologia nuova
+// apre una pagina solo se in quella corrente non c'e' spazio sufficiente.
+// Spazi verticali in mm, applicati dall'impaginatore (mai a inizio pagina).
+var GAP={sez:10,l1:5.5,l1dopo:3,l2:4,l2dopo:3,prod:2.6,riga:0,legal:8};
+function blocco(k,html,gap,extra){ return "<div class='b b-"+k+"' data-k='"+k+"' data-gap='"+gap+"'"+(extra||"")+">"+html+"</div>"; }
+
 function metaRiga(w,conGeo){
 var m=[];
 if(w.vitigno) m.push(esc(w.vitigno));
@@ -183,24 +196,23 @@ function blocchiProduttore(list,conGeo){
 var h="";
 runs(list,function(w){ return norm(w.produttore); }).forEach(function(G){
 var z0=G.items[0].zona, shared=!conGeo&&z0&&G.items.every(function(w){ return w.zona===z0; });
-h+="<div class='prod'><div class='prod-h'><span class='prod-n'>"+esc(G.items[0].produttore||"Produttore n.d.")+"</span>"
+var testa="<div class='prod-h'><span class='prod-n'>"+esc(G.items[0].produttore||"Produttore n.d.")+"</span>"
 +(shared?"<span class='prod-z'>"+esc(z0)+"</span>":"")+"</div>";
-G.items.forEach(function(w){ h+=rigaBottiglia(shared?Object.assign({},w,{zona:""}):w,conGeo); });
-h+="</div>";
+var righe=G.items.map(function(w){ return rigaBottiglia(shared?Object.assign({},w,{zona:""}):w,conGeo); }).join("");
+h+=blocco("prod",testa+righe,GAP.prod);
 });
 return h;
 }
 function sezioneGeo(list){
 var h="";
 runs(list,function(w){ return w.paese||""; }).forEach(function(P){
-h+="<div class='paese'><h3 class='l1'>"+esc(P.k||"Altre provenienze")+"</h3>";
+h+=blocco("l1","<h3 class='l1'>"+esc(P.k||"Altre provenienze")+"</h3>",GAP.l1);
 var regs=runs(P.items,function(w){ return w.regione||""; });
 var named=regs.some(function(R){ return R.k; });
 regs.forEach(function(R){
-if(R.k||named) h+="<h4 class='l2'>"+esc(R.k||"Altre zone")+"</h4>";
+if(R.k||named) h+=blocco("l2","<h4 class='l2'>"+esc(R.k||"Altre zone")+"</h4>",GAP.l2);
 h+=blocchiProduttore(R.items,false);
 });
-h+="</div>";
 });
 return h;
 }
@@ -228,70 +240,88 @@ var calici=all.filter(function(w){ return w.cal>0||(w.sfuso&&w.quart>0); });
 var bott=all.filter(function(w){ return !w.sfuso; });
 if(opt.breve) bott=bott.filter(cartaBreve(all,opt.regole));
 var nome=(typeof CONFIG!=="undefined"&&CONFIG&&CONFIG.nomeLocale)||"Furia";
-var body="", indice=[];
-
-// Copertina
-body+="<section class='cover'>"
-+"<p class='slogan'>Ristorante senza sella</p>"
-+"<div class='cover-c'><img class='logo' src='"+esc(abs("logo.svg"))+"' alt='"+esc(nome)+"'>"
-+"<p class='sub'>"+(opt.breve?"Carta breve":"Carta dei vini")+"</p></div>"
-+"<div class='cover-b'><span class='alga'></span></div>"
-+"</section>";
 
 var sez=[];
-// Al calice
+// Al calice: lista piatta per tipologia, come sul sito
 if(opt.calici&&calici.length){
-var hc="";
+var hc="", primo=true;
 TIPI.forEach(function(t){
 var l=calici.filter(function(w){ return w.tipo===t; }).sort(cmpCanon);
 if(!l.length) return;
-hc+="<div class='gruppo'><h3 class='l1'>"+esc(TIPI_L[t])+"</h3>"+l.map(rigaCalice).join("")+"</div>";
+hc+=blocco("l1","<h3 class='l1'>"+esc(TIPI_L[t])+"</h3>",primo?GAP.l1dopo:GAP.l1);
+primo=false;
+l.forEach(function(w){ hc+=blocco("riga",rigaCalice(w),GAP.riga); });
 });
-sez.push({t:"Al calice",n:calici.length,h:hc});
+sez.push({t:"Al calice",h:hc});
 }
-// Bottiglie 0,75 per tipologia
+// Bottiglie 0,75 per tipologia → paese → regione → produttore
 if(opt.bottiglie){
 TIPI.forEach(function(t){
 var l=bott.filter(function(w){ return w.tipo===t&&w.formato===0.75; }).sort(cmpCanon);
-if(l.length) sez.push({t:TIPI_L[t],n:l.length,h:sezioneGeo(l)});
+if(l.length) sez.push({t:TIPI_L[t],h:sezioneGeo(l)});
 });
-// Altri formati: formato → tipologia → ordine canonico
+// Altri formati: formato → tipologia → ordine canonico (come sul sito)
+var ha="";
 FORMATI.forEach(function(F){
 var l=bott.filter(function(w){ return w.formato!==0.75&&F.t(w.formato); });
 if(!l.length) return;
-var h="";
+ha+=blocco("l1","<h3 class='l1'>"+esc(F.l)+"</h3>",GAP.l1);
 TIPI.forEach(function(t){
 var lt=l.filter(function(w){ return w.tipo===t; }).sort(cmpCanon);
-if(lt.length) h+="<h3 class='l1'>"+esc(TIPI_L[t])+"</h3>"+blocchiProduttore(lt,true);
+if(lt.length) ha+=blocco("l2","<h4 class='l2'>"+esc(TIPI_L[t])+"</h4>",GAP.l2)+blocchiProduttore(lt,true);
 });
-sez.push({t:F.l,n:l.length,h:h});
 });
+if(ha) sez.push({t:"Altri formati",h:ha});
 }
 if(!sez.length) return null;
 
-// Indice
-body+="<section class='indice'><h2 class='titolo'>Indice</h2><ol>"
-+sez.map(function(s){ return "<li><span>"+esc(s.t)+"</span></li>"; }).join("")
-+"</ol></section>";
-sez.forEach(function(s){
-body+="<section class='sezione'><h2 class='titolo'>"+esc(s.t)+"</h2>"+s.h+"</section>";
-});
-body+="<footer class='legal'>"
-+"<p>Prezzi in euro, IVA inclusa. Tutti i vini contengono solfiti; alcuni possono essere chiarificati con derivati di uova o latte. Per informazioni sugli allergeni rivolgiti al personale.</p>"
+// Copertina: il titolo dice cosa c'e' dentro
+var sotto=opt.breve?"Carta breve":(opt.bottiglie?"Carta dei vini":"Al calice");
+var pagine="<section class='pg pg-cover'>"
++"<p class='slogan'>Ristorante senza sella</p>"
++"<div class='cover-c'><img class='logo' src='"+esc(abs("logo.svg"))+"' alt='"+esc(nome)+"'>"
++"<p class='sub'>"+sotto+"</p></div>"
++"<div class='cover-b'><span class='alga'></span></div>"
++"</section>";
+var legal="<p>Prezzi in euro, IVA inclusa. Tutti i vini contengono solfiti; alcuni possono essere chiarificati con derivati di uova o latte. Per informazioni sugli allergeni rivolgiti al personale.</p>"
 +"<p>Vietata la somministrazione di bevande alcoliche ai minori di 18 anni.</p>"
-+"<p>Furia S.r.l. · Via Giovanni da Udine 45, 20156 Milano · P.IVA 14314930968</p>"
-+"</footer>";
++"<p>Furia S.r.l. · Via Giovanni da Udine 45, 20156 Milano · P.IVA 14314930968</p>";
+// Indice solo sulla carta completa (con o senza calici): la carta breve e i
+// soli calici si leggono senza. Le note legali stanno in fondo all'indice;
+// senza indice chiudono la carta.
+var conIndice=!opt.breve&&sez.length>1;
+if(conIndice){
+pagine+="<section class='pg pg-indice'><div class='pg-c'><h2 class='titolo'>Indice</h2><ol>"
++sez.map(function(s,i){ return "<li><span>"+esc(s.t)+"</span><b data-pag='"+i+"'></b></li>"; }).join("")
++"</ol><div class='b b-legal'>"+legal+"</div></div></section>";
+}
+var flusso="";
+sez.forEach(function(s,i){
+flusso+=blocco("sez","<h2 class='titolo'>"+esc(s.t)+"</h2>",GAP.sez," data-sez='"+i+"' data-lbl='"+esc(s.t)+"'")+s.h;
+});
+// La carta breve chiude rimandando al sommelier per la carta completa
+var invito=opt.breve?"<p class='invito'>Questa è una selezione della nostra cantina: per la carta completa chiedete al nostro sommelier.</p>":"";
+if(!conIndice) flusso+=blocco("legal",invito+legal,GAP.legal);
 
 var bg=opt.crema?CREMA:"#FFFFFF";
 var css=""
 +"@page{size:A4;margin:0}"
 +"*{box-sizing:border-box;margin:0;padding:0}"
 +"html,body{background:"+bg+";color:"+BLU+";-webkit-print-color-adjust:exact;print-color-adjust:exact}"
-+"body{font-family:Helvetica,'Helvetica Neue',Arial,sans-serif;font-size:9.6pt;line-height:1.4;-webkit-font-smoothing:antialiased}"
-+".page-bg{position:fixed;inset:0;background:"+bg+";z-index:-1}"
++"body{font-family:Helvetica,'Helvetica Neue',Arial,sans-serif;font-size:9.6pt;line-height:1.4;-webkit-font-smoothing:antialiased;font-kerning:normal}"
 +".alga{display:block;background:"+BLU+";-webkit-mask:url('"+abs("alga.svg")+"') center/contain no-repeat;mask:url('"+abs("alga.svg")+"') center/contain no-repeat}"
+// Pagine A4 fisse
++".pg{position:relative;width:210mm;height:297mm;overflow:hidden;background:"+bg+";break-after:page;page-break-after:always}"
++".pg:last-child{break-after:auto;page-break-after:auto}"
++".pg-c{position:absolute;left:20mm;right:20mm;top:17mm;bottom:17mm;display:flex;flex-direction:column}"
++".pg-c>*{flex-shrink:0}"
++".pg-testa{position:absolute;left:20mm;right:20mm;top:8.5mm;font-size:7.2pt;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:"+BLU3+"}"
++".pg-num{position:absolute;left:0;right:0;bottom:8.5mm;text-align:center;font-size:7.6pt;color:"+BLU3+";font-variant-numeric:tabular-nums}"
+// Flusso da misurare: stessa larghezza della colonna di testo
++"#flusso{position:absolute;left:-10000mm;top:0;width:170mm}"
++".b{margin:0}"
 // Copertina
-+".cover{height:297mm;padding:22mm 20mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center;break-after:page}"
++".pg-cover{padding:22mm 20mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}"
 +".slogan{font-size:10pt;text-transform:uppercase;letter-spacing:.01em}"
 +".cover-c{display:flex;flex-direction:column;align-items:center}"
 +".logo{width:96mm;height:auto;display:block}"
@@ -299,37 +329,140 @@ var css=""
 +".cover-b{display:flex;flex-direction:column;align-items:center}"
 +".cover-b .alga{width:16mm;height:12mm}"
 // Indice
-+".indice{padding:24mm 30mm;break-after:page}"
-+".indice ol{list-style:none;margin-top:8mm;border-top:1px solid "+BLU+"}"
-+".indice li{display:flex;justify-content:space-between;align-items:baseline;padding:3.2mm 0;border-bottom:1px solid rgba(28,38,154,.18);font-size:11pt;text-transform:uppercase;letter-spacing:.01em}"
-// Sezioni: ogni tipologia apre una pagina, margini ripetuti a ogni foglio
-+".sezione{padding:20mm 24mm 18mm;break-before:page;-webkit-box-decoration-break:clone;box-decoration-break:clone}"
-+".titolo{font-size:17pt;font-weight:700;text-transform:uppercase;letter-spacing:.02em;line-height:1.1;padding-bottom:1mm;break-after:avoid}"
-+".l1{margin-top:7mm;padding:2.2mm 0 2mm;border-top:1px solid "+BLU+";border-bottom:1px solid rgba(28,38,154,.18);font-size:8.3pt;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:"+BLU2+";break-after:avoid}"
-+".sezione>.l1:first-of-type,.sezione>.paese:first-of-type>.l1,.sezione>.gruppo:first-of-type>.l1{margin-top:5mm}"
-+".l2{margin-top:5mm;font-size:11pt;font-weight:700;break-after:avoid}"
-+".prod{margin-top:3.2mm;break-inside:avoid}"
++".pg-indice .pg-c{top:30mm;left:34mm;right:34mm}"
++".pg-indice ol{list-style:none;margin-top:9mm}"
++".pg-indice li{display:flex;justify-content:space-between;align-items:baseline;padding:2.4mm 0;font-size:11pt;text-transform:uppercase;letter-spacing:.02em}"
++".pg-indice li b{font-weight:400;font-variant-numeric:tabular-nums;color:"+BLU2+"}"
+// Gerarchia come la carta online: tipologia → nazione → regione → produttore → vino
++".titolo{font-size:19pt;font-weight:700;text-transform:uppercase;letter-spacing:.02em;line-height:1.1}"
++".b-sez .titolo{padding-bottom:1mm}"
++".l1{padding:0 0 1mm;font-size:12.5pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1.15}"
++".l2{font-size:11.5pt;font-weight:700;line-height:1.2}"
 +".prod-h{display:flex;gap:3mm;align-items:baseline;flex-wrap:wrap}"
-+".prod-n{font-size:7.8pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:"+BLU2+"}"
-+".prod-z{font-size:8.5pt;color:"+BLU3+"}"
-+".ref{display:flex;gap:6mm;align-items:baseline;padding:1.6mm 0;break-inside:avoid}"
-+".ref+.ref{border-top:1px solid rgba(28,38,154,.14)}"
-+".gruppo .ref{padding:2.2mm 0}"
++".prod-n{font-size:9.6pt;font-weight:700;letter-spacing:.02em;text-transform:uppercase;line-height:1.25}"
++".prod-z{font-size:9pt;color:"+BLU3+"}"
++".ref{display:flex;gap:6mm;align-items:baseline;padding:1.1mm 0}"
++".b-riga .ref{padding:1.6mm 0}"
++".b-riga .prod-n{font-size:8.6pt;margin-bottom:.4mm}"
 +".ref-main{flex:1;min-width:0}"
 +".nome{font-size:10.5pt;line-height:1.3}"
-+".ann{font-size:9pt;color:"+BLU3+";white-space:nowrap}"
-+".fmt{margin-left:1mm;font-size:7pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:"+BLU2+";white-space:nowrap}"
-+".meta{font-size:8.3pt;color:"+BLU3+";margin-top:.4mm}"
++".ann{font-size:9pt;color:"+BLU3+";white-space:nowrap;font-variant-numeric:tabular-nums}"
++".fmt{margin-left:1mm;font-size:7.2pt;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:"+BLU2+";white-space:nowrap}"
++".meta{font-size:8.7pt;color:"+BLU3+";margin-top:.4mm;line-height:1.35}"
 +".sep{opacity:.6}"
 +".prezzo{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;font-size:10.5pt;white-space:nowrap;font-variant-numeric:tabular-nums}"
 +".prezzo i{font-style:normal;font-size:7.8pt;color:"+BLU3+"}"
 +".na{font-size:8.5pt;color:"+BLU3+"}"
-+".legal{padding:8mm 24mm 18mm;text-align:center;font-size:7.6pt;line-height:1.6;color:"+BLU3+";break-inside:avoid}"
-+".legal p+p{margin-top:1.2mm}"
-+"@media screen{body{background:#c9cac4}.cover,.indice,.sezione,.legal{background:"+bg+";width:210mm;margin:0 auto}}";
++".b-legal{margin-top:auto!important;padding-top:6mm;text-align:center;font-size:7.4pt;line-height:1.6;color:"+BLU3+"}"
++".b-legal p+p{margin-top:1mm}"
++".b-legal .invito{margin-bottom:7mm;font-size:10.5pt;line-height:1.45;color:"+BLU+";text-wrap:balance}"
++".b-legal .invito+p{margin-top:0}"
++"@media screen{body{background:#c9cac4}.pg{margin:0 auto 6mm;box-shadow:0 1px 3px rgba(0,0,0,.18)}}";
 
 return "<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>Carta dei vini — "+esc(nome)+"</title>"
-+"<style>"+css+"</style></head><body><div class='page-bg'></div>"+body+"</body></html>";
++"<style>"+css+"</style></head><body>"+pagine+"<div id='flusso'>"+flusso+"</div></body></html>";
+}
+
+// ── Impaginazione ──────────────────────────────────────────────────────────
+// Va chiamata nel documento della carta quando caratteri e immagini sono
+// pronti: misura i blocchi alla larghezza della colonna e li distribuisce
+// su pagine A4. Idempotente (una seconda chiamata non fa nulla).
+function impagina(d){
+var flusso=d.getElementById("flusso"); if(!flusso) return 0;
+var PX=96/25.4, H=(297-34-1)*PX; // altezza utile della colonna (pg-c: 17mm sopra e sotto)
+var blocchi=[].slice.call(flusso.children);
+function alt(el){ return el.getBoundingClientRect().height; }
+var info=blocchi.map(function(el){
+var k=el.getAttribute("data-k"), o={el:el,k:k,gap:parseFloat(el.getAttribute("data-gap"))*PX,h:alt(el)};
+if(k==="prod"){
+var testa=el.querySelector(".prod-h"), refs=[].slice.call(el.querySelectorAll(".ref"));
+o.hTesta=testa?alt(testa):0;
+o.refs=refs.map(function(r){ return {el:r,h:alt(r)}; });
+o.primo=o.hTesta+(o.refs[0]?o.refs[0].h:0);
+}
+return o;
+});
+var body=d.body, pagine=[], cur=null, usato=0, sezAtt=null, inizioSez={};
+function nuova(){
+var pg=d.createElement("section"); pg.className="pg";
+var c=d.createElement("div"); c.className="pg-c"; pg.appendChild(c);
+body.insertBefore(pg,flusso);
+cur={pg:pg,c:c,sez:sezAtt,apre:false}; pagine.push(cur); usato=0;
+}
+function metti(el,h,gap){
+var g=usato>0?gap:0;
+el.style.marginTop=g?(g/PX).toFixed(2)+"mm":"0";
+cur.c.appendChild(el); usato+=g+h;
+}
+function resta(){ return H-usato; }
+function unitaMinima(o){ // cio' che deve stare sotto un titolo perche' non resti solo
+if(!o) return 0;
+if(o.k==="prod") return o.h<=H*0.5?o.h:o.primo;
+return o.h;
+}
+nuova();
+for(var i=0;i<info.length;i++){
+var o=info[i];
+if(o.k==="sez"||o.k==="l1"||o.k==="l2"){
+// catena di titoli consecutivi + primo contenuto: stanno insieme
+var j=i, serve=0;
+while(j<info.length&&(info[j].k==="sez"||info[j].k==="l1"||info[j].k==="l2")){ serve+=(j===i&&usato===0?0:info[j].gap)+info[j].h; j++; }
+if(j<info.length&&info[j].k!=="legal") serve+=info[j].gap+unitaMinima(info[j]);
+// una tipologia nuova cambia pagina solo se resta meno di un quinto di foglio
+var soglia=(o.k==="sez")?Math.max(serve,H*0.2):serve;
+if(usato>0&&resta()<soglia) nuova();
+for(var t=i;t<j;t++){
+var q=info[t];
+if(q.k==="sez"){ sezAtt=q.el.getAttribute("data-lbl"); inizioSez[q.el.getAttribute("data-sez")]=pagine.length+pagineFisse(); if(usato===0){ cur.apre=true; cur.sez=sezAtt; } }
+metti(q.el,q.h,q.gap);
+}
+i=j-1; continue;
+}
+if(o.k==="legal"){
+if(resta()<o.h+o.gap){
+// mai una pagina con le sole note: l'ultimo produttore (con i suoi titoli) passa con loro
+var prima=cur, sposta=[], x=prima.c.lastElementChild;
+if(x){ sposta.unshift(x); x=x.previousElementSibling; while(x&&/b-(sez|l1|l2)/.test(x.className)){ sposta.unshift(x); x=x.previousElementSibling; } }
+nuova();
+if(sposta.length&&prima.c.children.length>sposta.length){
+if(/b-sez/.test(sposta[0].className)) cur.apre=true;
+sposta.forEach(function(e,n){ if(n===0) e.style.marginTop="0"; cur.c.appendChild(e); var cs=d.defaultView.getComputedStyle(e); usato+=e.getBoundingClientRect().height+(n?parseFloat(cs.marginTop)||0:0); });
+}
+}
+metti(o.el,o.h,o.gap); continue;
+}
+if(o.k==="prod"&&o.h+o.gap>resta()){
+if(o.h<=H*0.6||resta()<o.primo+o.gap){ nuova(); }
+if(o.h>resta()){
+// produttore piu' lungo dello spazio: si spezza tra le righe, il nome si ripete
+var testa=o.el.querySelector(".prod-h");
+var box=o.el.cloneNode(false); if(testa) box.appendChild(testa.cloneNode(true));
+metti(box,o.hTesta,o.gap);
+o.refs.forEach(function(r,n){
+if(n>0&&r.h>resta()){
+nuova(); box=o.el.cloneNode(false); if(testa) box.appendChild(testa.cloneNode(true)); metti(box,o.hTesta,0);
+}
+box.appendChild(r.el); usato+=r.h;
+});
+continue;
+}
+}
+if(o.h+(usato>0?o.gap:0)>resta()) nuova();
+metti(o.el,o.h,o.gap);
+}
+flusso.remove();
+// Testatina sulle pagine che continuano una tipologia, numeri di pagina, indice
+var fisse=pagineFisse();
+pagine.forEach(function(p,n){
+if(p.sez&&!p.apre){ var t=d.createElement("div"); t.className="pg-testa"; t.textContent=p.sez; p.pg.appendChild(t); }
+});
+[].slice.call(d.querySelectorAll(".pg")).forEach(function(pg,n){
+if(n===0) return; // copertina senza numero
+var f=d.createElement("div"); f.className="pg-num"; f.textContent=String(n+1); pg.appendChild(f);
+});
+[].slice.call(d.querySelectorAll("[data-pag]")).forEach(function(b){ b.textContent=inizioSez[b.getAttribute("data-pag")]||""; });
+return fisse+pagine.length;
+function pagineFisse(){ return d.querySelectorAll(".pg-cover,.pg-indice").length; }
 }
 
 // ── Stampa ──────────────────────────────────────────────────────────────────
@@ -346,7 +479,7 @@ var avviata=false;
 function pulisci(){ setTimeout(function(){ try{ f.remove(); }catch(e){} },1000); }
 f.addEventListener("load",function(){
 var d=f.contentDocument, cw=f.contentWindow;
-if(avviata||!d||!d.querySelector(".cover")) return; // caricamento vuoto: si aspetta la carta
+if(avviata||!d||!d.querySelector(".pg-cover")) return; // caricamento vuoto: si aspetta la carta
 avviata=true;
 var attese=[].slice.call(d.images).map(function(im){
 return (im.complete&&im.naturalWidth)?Promise.resolve():new Promise(function(r){ im.addEventListener("load",r); im.addEventListener("error",r); });
@@ -356,6 +489,7 @@ if(d.fonts&&d.fonts.ready) attese.push(d.fonts.ready);
 var limite=new Promise(function(r){ setTimeout(r,5000); }); // mai bloccati per sempre
 Promise.race([Promise.all(attese),limite]).then(function(){
 setTimeout(function(){
+try{ impagina(d); }catch(e){ if(typeof console!=="undefined") console.error("impagina",e); }
 try{ cw.onafterprint=pulisci; cw.focus(); cw.print(); }
 catch(e){ if(typeof notify==="function") notify("Stampa non disponibile: riprova","err"); pulisci(); }
 },150);
@@ -411,4 +545,5 @@ stampa(html);
 
 window.apriStampaCarta=apri;
 window._cartaStampaHtml=costruisci; // anteprima/debug da console
+window._cartaImpagina=impagina;
 })();
