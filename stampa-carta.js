@@ -175,21 +175,27 @@ var PALETTE=[
 {l:"Notte",bg:"#141B4D",testo:"#E9EAE4",tit:"#FFFFFF",sec:"#A9AEDC",prezzo:"#E9EAE4"}
 ];
 var PAGINE={A4:{w:210,h:297,l:"A4 (210×297 mm)"},A5:{w:148,h:210,l:"A5 (148×210 mm)"},Letter:{w:216,h:279,l:"Letter USA"}};
-// Livelli del testo: grandezza (% sul valore di base), grassetto, maiuscolo,
-// corsivo e carattere (t = carattere dei titoli, x = carattere del testo)
+// Elementi di testo formattabili come in un editor (carattere, dimensione in
+// punti, grassetto, corsivo, sottolineato, maiuscolo, colore, allineamento).
+// col "" = colore del tema; al "" = allineamento generale dei titoli.
 var LIVELLI=[
-["sez","Titoli delle sezioni (Bolle, Rossi…)",19],
-["naz","Nazioni (e tipologie al calice, formati)",12.5],
-["reg","Regioni",11.5],
-["prod","Produttori",9.6],
-["vino","Nomi dei vini",10.5],
-["det","Dettagli (vitigni, zone)",8.7],
-["prezzo","Prezzi",10.5]
+["sez","Titoli delle sezioni (Bolle, Rossi…)",1],
+["naz","Nazioni (e tipologie al calice, formati)",1],
+["reg","Regioni",1],
+["prod","Produttori",0],
+["vino","Nomi dei vini",0],
+["det","Dettagli (vitigni, zone)",0],
+["prezzo","Prezzi",0],
+["slogan","Copertina: frase",1],
+["sub","Copertina: sottotitolo",1],
+["indice","Voci dell'indice",0]
 ];
+function lvx(pt,b,u){ return {font:"helvetica",pt:pt,b:!!b,i:false,s:false,u:!!u,col:"",al:""}; }
 function LIV_DEF(){ return {
-sez:{s:100,b:true,u:true,i:false,f:"t"}, naz:{s:100,b:true,u:true,i:false,f:"t"}, reg:{s:100,b:true,u:true,i:false,f:"t"},
-prod:{s:100,b:true,u:true,i:false,f:"x"}, vino:{s:100,b:false,u:false,i:false,f:"x"}, det:{s:100,b:false,u:false,i:false,f:"x"},
-prezzo:{s:100,b:false,u:false,i:false,f:"x"} }; }
+sez:lvx(19,1,1), naz:lvx(12.5,1,1), reg:lvx(11.5,1,1), prod:lvx(9.6,1,1), vino:lvx(10.5,0,0),
+det:lvx(8.7,0,0), prezzo:lvx(10.5,0,0), slogan:lvx(10,0,1), sub:lvx(11,0,1), indice:lvx(11,0,1) }; }
+var LIV_BASE={sez:19,naz:12.5,reg:11.5,prod:9.6,vino:10.5,det:8.7,prezzo:10.5,slogan:10,sub:11,indice:11};
+var LIV_TIT={sez:1,naz:1,reg:1,slogan:1,sub:1,indice:1};
 function DEF(){
 return {
 sezOrdine:SEZ_DEF.slice(), sezOff:[], sezNomi:{},
@@ -224,10 +230,20 @@ else if(typeof v===typeof d[k]) d[k]=v;
 d.sezOrdine=mergeOrdine(d.sezOrdine,SEZ_DEF);
 d.formatiOrdine=mergeOrdine(d.formatiOrdine,FORMATI.map(function(F){ return F.k; }));
 if(!FONTS[d.fontTitoli]) d.fontTitoli="helvetica";
-// livelli: completa quelli mancanti; le vecchie spunte "maiuscolo" valgono se non c'erano livelli salvati
-var L=LIV_DEF(), sl=(src.liv&&typeof src.liv==="object")?src.liv:null;
-Object.keys(L).forEach(function(k){ var x=sl&&sl[k]; if(x&&typeof x==="object") Object.keys(L[k]).forEach(function(q){ if(typeof x[q]===typeof L[k][q]) L[k][q]=x[q]; }); });
-if(!sl){ L.sez.u=L.naz.u=d.maiuscTitoli!==false; L.reg.u=d.maiuscRegioni!==false; L.prod.u=d.maiuscProduttori!==false; }
+// livelli: completa quelli mancanti; converte il formato precedente (s = %,
+// f = titoli/testo) e le vecchie spunte "maiuscolo"
+var L=LIV_DEF(), sl=(src.liv&&typeof src.liv==="object")?src.liv:null, sc0=(parseFloat(src.scala)||100)/100;
+Object.keys(L).forEach(function(k){
+var x=sl&&sl[k], y=L[k];
+if(!x||typeof x!=="object"){
+if(!sl){ if(k==="sez"||k==="naz"||k==="slogan"||k==="sub"||k==="indice") y.u=d.maiuscTitoli!==false; if(k==="reg") y.u=d.maiuscRegioni!==false; if(k==="prod") y.u=d.maiuscProduttori!==false; }
+y.font=LIV_TIT[k]?d.fontTitoli:d.fontTesto; if(!FONTS[y.font]) y.font="helvetica";
+y.pt=Math.round(y.pt*sc0*10)/10; return; }
+if(typeof x.pt!=="number"&&typeof x.s==="number"){ y.pt=Math.round(LIV_BASE[k]*x.s/100*sc0*10)/10; y.font=x.f==="t"?d.fontTitoli:d.fontTesto; y.b=!!x.b; y.u=!!x.u; y.i=!!x.i; return; }
+Object.keys(y).forEach(function(q){ if(typeof x[q]===typeof y[q]) y[q]=x[q]; });
+if(!FONTS[y.font]) y.font="helvetica";
+});
+d.scala=100;
 d.liv=L;
 if(!FONTS[d.fontTesto]) d.fontTesto="helvetica";
 if(!PAGINE[d.pagina]) d.pagina="A4";
@@ -491,16 +507,19 @@ var invito=opt.breve?"<p class='invito'>Questa è una selezione della nostra can
 if(!conIndice&&(invito||legal)) flusso+=blocco("legal",invito+legal,gap.legal);
 
 // ── Stile ──
-var fT=FONTS[o.fontTesto], fH=FONTS[o.fontTitoli];
-var gfam=[fT,fH].filter(function(f,i,a){ return f.g&&a.indexOf(f)===i; });
+var LV=o.liv, fT=FONTS[LV.vino.font]||FONTS.helvetica, fH=FONTS[LV.sez.font]||FONTS.helvetica;
+var gfam=Object.keys(LV).map(function(k){ return FONTS[LV[k].font]; }).filter(function(f,i,a){ return f&&f.g&&a.indexOf(f)===i; });
 var link=gfam.length?"<link rel='preconnect' href='https://fonts.googleapis.com'><link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
 +"<link rel='stylesheet' href='https://fonts.googleapis.com/css2?"+gfam.map(function(f){ return "family="+encodeURIComponent(f.g).replace(/%20/g,"+")+":ital,wght@0,400;0,700;1,400"; }).join("&")+"&display=block'>":"";
 var sc=o.scala/100;
 function pt(x){ return (x*sc).toFixed(2)+"pt"; }
 var ML=o.margineL, MV=o.margineV, W=PG.w, H=PG.h;
-var LV=o.liv, up=LV.sez.u?"uppercase":"none";
-function lv(k,base){ var x=LV[k]; return "font-size:"+pt(base*x.s/100)+";font-weight:"+(x.b?700:400)+";text-transform:"+(x.u?"uppercase":"none")+";font-style:"+(x.i?"italic":"normal")+";letter-spacing:"+(x.u?".03em":"normal")+";font-family:"+(x.f==="t"?fH.css:fT.css); }
-var al=o.allineaTitoli==="centro"?"center":"left";
+var up=LV.sez.u?"uppercase":"none";
+var AL={sinistra:"left",centro:"center",destra:"right"};
+var al=AL[o.allineaTitoli]||"left";
+function lv(k,colDef){ var x=LV[k]; return "font-size:"+x.pt+"pt;font-weight:"+(x.b?700:400)+";text-transform:"+(x.u?"uppercase":"none")+";font-style:"+(x.i?"italic":"normal")
++";text-decoration:"+(x.s?"underline":"none")+";text-underline-offset:.15em;letter-spacing:"+(x.u?".03em":"normal")+";font-family:"+(FONTS[x.font]||FONTS.helvetica).css
++(colDef?";color:"+(x.col||colDef):"")+(LIV_TIT[k]&&k!=="indice"&&k!=="slogan"&&k!=="sub"?";text-align:"+(AL[x.al]||al):""); }
 var logoW=Math.round(W*0.457*10)/10;
 var css=""
 +"@page{size:"+W+"mm "+H+"mm;margin:0}"
@@ -508,7 +527,7 @@ var css=""
 +"*{box-sizing:border-box;margin:0;padding:0}"
 +"html,body{background:var(--bg);color:var(--tx);-webkit-print-color-adjust:exact;print-color-adjust:exact}"
 +"body{font-family:"+fT.css+";font-size:"+pt(9.6)+";line-height:"+o.interlinea+";-webkit-font-smoothing:antialiased;font-kerning:normal}"
-+".slogan,.sub,.nome-loc,.pg-indice li,.pg-testa{font-family:"+fH.css+"}"
++".nome-loc,.pg-testa{font-family:"+fH.css+"}"
 +".alga{display:block;background:var(--ti);-webkit-mask:url('"+abs("alga.svg")+"') center/contain no-repeat;mask:url('"+abs("alga.svg")+"') center/contain no-repeat}"
 +".logo{width:"+logoW+"mm;height:"+(Math.round(logoW*163/600*10)/10)+"mm;background:var(--ti);-webkit-mask:url('"+abs("logo.svg")+"') center/contain no-repeat;mask:url('"+abs("logo.svg")+"') center/contain no-repeat}"
 // Pagine fisse
@@ -523,36 +542,36 @@ var css=""
 +".b{margin:0}"
 // Copertina
 +".pg-cover{padding:"+(MV+5)+"mm "+ML+"mm;display:flex;flex-direction:column;align-items:center;justify-content:space-between;text-align:center}"
-+".slogan{font-size:"+pt(10)+";text-transform:"+up+";letter-spacing:.01em;color:var(--ti)}"
++".slogan{"+lv("slogan","var(--ti)")+"}"
 +".cover-c{display:flex;flex-direction:column;align-items:center}"
 +".nome-loc{font-size:"+pt(34)+";font-weight:700;color:var(--ti);text-transform:"+up+";letter-spacing:.04em}"
-+".sub{margin-top:10mm;font-size:"+pt(11)+";text-transform:"+up+";letter-spacing:.01em;color:var(--ti)}"
++".sub{margin-top:10mm;"+lv("sub","var(--ti)")+"}"
 +".cover-b{display:flex;flex-direction:column;align-items:center;min-height:12mm}"
 +".cover-b .alga{width:16mm;height:12mm}"
 // Indice
 +".pg-indice .pg-c{top:"+(MV+13)+"mm;left:"+(ML+14)+"mm;right:"+(ML+14)+"mm}"
 +".pg-indice ol{list-style:none;margin-top:9mm}"
-+".pg-indice li{display:flex;justify-content:space-between;align-items:baseline;padding:2.4mm 0;font-size:"+pt(11)+";text-transform:"+up+";letter-spacing:.02em}"
-+".pg-indice li b{font-weight:400;font-variant-numeric:tabular-nums;color:var(--se)}"
++".pg-indice li{display:flex;justify-content:space-between;align-items:baseline;padding:2.4mm 0;"+lv("indice","var(--tx)")+"}"
++".pg-indice li b{font-weight:400;text-transform:none;font-variant-numeric:tabular-nums;color:var(--se)}"
 // Gerarchia: tipologia → nazione → regione → produttore → vino
-+".titolo{"+lv("sez",19)+";line-height:1.1;color:var(--ti);text-align:"+al+"}"
++".titolo{"+lv("sez","var(--ti)")+";line-height:1.1}"
 +".b-sez .titolo{padding-bottom:1mm}"
-+".l1{padding:0 0 1mm;"+lv("naz",12.5)+";line-height:1.15;color:var(--ti);text-align:"+al+"}"
-+".l2{"+lv("reg",11.5)+";line-height:1.2;color:var(--ti);text-align:"+al+"}"
++".l1{padding:0 0 1mm;"+lv("naz","var(--ti)")+";line-height:1.15}"
++".l2{"+lv("reg","var(--ti)")+";line-height:1.2}"
 +".prod-h{display:flex;gap:3mm;align-items:baseline;flex-wrap:wrap}"
-+".prod-n{"+lv("prod",9.6)+";line-height:1.25}"
-+".prod-z{font-size:"+pt(9)+";color:var(--se)}"
++".prod-n{"+lv("prod","var(--tx)")+";line-height:1.25}"
++".prod-z{font-size:"+(LV.prod.pt*0.94).toFixed(2)+"pt;color:var(--se)}"
 +".ref{display:flex;gap:"+(o.puntini?"2mm":"6mm")+";align-items:baseline;padding:1.1mm 0}"
 +".b-riga .ref{padding:1.6mm 0}"
-+".b-riga .prod-n{font-size:"+pt(8.6*LV.prod.s/100)+";margin-bottom:.4mm}"
++".b-riga .prod-n{font-size:"+(LV.prod.pt*0.9).toFixed(2)+"pt;margin-bottom:.4mm}"
 +".ref-main{flex:1;min-width:0}"
 +(o.puntini?".ref-main{flex:0 1 auto}.lead{flex:1 1 8mm;min-width:8mm;border-bottom:1px dotted var(--se);transform:translateY(-.25em);align-self:baseline;height:1px}":"")
-+".nome{"+lv("vino",10.5)+";line-height:1.3}"
-+".ann{font-size:"+pt(9)+";color:var(--se);white-space:nowrap;font-variant-numeric:tabular-nums}"
++".nome{"+lv("vino","var(--tx)")+";line-height:1.3}"
++".ann{font-size:"+(LV.vino.pt*0.86).toFixed(2)+"pt;font-weight:400;font-style:normal;text-transform:none;color:var(--se);white-space:nowrap;font-variant-numeric:tabular-nums}"
 +".fmt{margin-left:1mm;font-size:"+pt(7.2)+";font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--ti);white-space:nowrap}"
-+".meta{"+lv("det",8.7)+";color:var(--se);margin-top:.4mm;line-height:1.35}"
++".meta{"+lv("det","var(--se)")+";margin-top:.4mm;line-height:1.35}"
 +".sep{opacity:.6}"
-+".prezzo{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;"+lv("prezzo",10.5)+";white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--pr)}"
++".prezzo{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;"+lv("prezzo","var(--pr)")+";white-space:nowrap;font-variant-numeric:tabular-nums}"
 +".prezzo i{font-style:normal;font-size:"+pt(7.8)+";color:var(--se)}"
 +".na{font-size:"+pt(8.5)+";color:var(--se)}"
 +(o.filetti?".b-prod{border-top:.5pt solid color-mix(in srgb,var(--se) 45%,transparent);padding-top:1.6mm}.pg-c>.b-prod:first-child,.b-l1+.b-prod,.b-l2+.b-prod,.b-sez+.b-prod{border-top:0;padding-top:0}":"")
@@ -719,7 +738,7 @@ document.body.appendChild(f);
 // ── Finestra di scelta e personalizzazione ──────────────────────────────────
 var ST=null, UI={paeseReg:""}, tPrev=null, genPrev=0;
 function chiudi(){ var o=document.getElementById("stc-ov"); if(o) o.remove(); clearTimeout(tPrev); }
-function modo(){ var ov=document.getElementById("stc-ov"); return ((ov&&ov.querySelector("input[name=stc-m]:checked"))||{}).value||"tutto"; }
+function modo(){ var m=document.getElementById("stc-m"); return (m&&m.value)||"tutto"; }
 function zero(){ var z=document.getElementById("stc-zero"); return !!(z&&z.checked); }
 function parametri(regole){
 var m=modo(), breve=(m==="breve"||m==="brevecal");
@@ -786,77 +805,76 @@ E.set(a); disegnaElenco(id); cambiato();
 function cambiato(){ salvaOpt(ST); programmaAnteprima(); }
 
 function opzioni(arr,sel){ return arr.map(function(p){ return "<option value='"+esc(p[0])+"'"+(String(sel)===String(p[0])?" selected":"")+">"+esc(p[1])+"</option>"; }).join(""); }
-function campo(lbl,inner,full){ return "<label class='stc-f"+(full?" stc-full":"")+"'><span>"+lbl+"</span>"+inner+"</label>"; }
+function campo(lbl,inner,full){ return "<div class='stc-f"+(full?" stc-full":"")+"'><span>"+lbl+"</span>"+inner+"</div>"; }
 function sel(key,arr){ return "<select data-o='"+key+"'>"+opzioni(arr,ST[key])+"</select>"; }
 function chk(key,lbl){ return "<label class='stc-c'><input type='checkbox' data-o='"+key+"' "+(ST[key]?"checked":"")+">"+lbl+"</label>"; }
 function rng(key,min,max,step,suf){ return "<span class='stc-r'><input type='range' data-o='"+key+"' min='"+min+"' max='"+max+"' step='"+step+"' value='"+ST[key]+"'><output data-out='"+key+"'>"+ST[key]+(suf||"")+"</output></span>"; }
 function col(key,lbl){ return "<label class='stc-col'><input type='color' data-o='"+key+"' value='"+esc(ST[key])+"'><span>"+lbl+"</span></label>"; }
 
+var DIM=[6,7,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,14,15,16,18,19,20,22,24,26,28,32,36,40,48];
+var MARGINI={stretti:[12,10,"Stretti"],normali:[20,17,"Normali"],ampi:[28,22,"Ampi"]};
+var SPAZI={compatta:[70,"Compatta"],normale:[100,"Normale"],ariosa:[140,"Ariosa"]};
+var PREZZI=[["pre|auto","€ 45"],["post|auto","45 €"],["nessuna|auto","45"],["pre|sempre","€ 45,00"],["post|sempre","45,00 €"],["nessuna|sempre","45,00"],["pre|intero","€ 45 (arrotondato)"]];
+function valMargini(){ for(var k in MARGINI) if(MARGINI[k][0]===ST.margineL&&MARGINI[k][1]===ST.margineV) return k; return "_"; }
+function valSpazi(){ for(var k in SPAZI) if(SPAZI[k][0]===ST.spazi) return k; return "_"; }
+function valTema(){ for(var i=0;i<PALETTE.length;i++){ var p=PALETTE[i]; if(p.bg===ST.bg&&p.testo===ST.testo&&p.tit===ST.tit&&p.sec===ST.sec&&p.prezzo===ST.prezzo) return String(i); } return "_"; }
+function valDett(){ return (ST.mostraVitigno?"v":"")+(ST.mostraZona?"z":"")||"-"; }
+function valSep(){ return (ST.puntini?"p":"")+(ST.filetti?"l":"")||"-"; }
+function selX(key,arr,val){ var has=arr.some(function(p){ return String(p[0])===String(val); }); return "<select data-x='"+key+"'>"+(has?"":"<option value='_' selected>Personalizzato</option>")+opzioni(arr,val)+"</select>"; }
+// Barra di formattazione tipo editor: si sceglie l'elemento e lo si formatta
+function barra(){
+var k=UI.liv||"sez", x=ST.liv[k], tit=!!LIV_TIT[k]&&k!=="indice";
+var dims=DIM.indexOf(x.pt)<0?DIM.concat([x.pt]).sort(function(a,b){ return a-b; }):DIM;
+function bt(q,t,tl,st){ return "<button type='button' class='stc-tb"+(x[q]?" on":"")+"' data-t='"+q+"' title='"+tl+"' style='"+st+"'>"+t+"</button>"; }
+return "<div class='stc-bar'>"
++"<select data-t='el' class='stc-el' title='Elemento da formattare'>"+opzioni(LIVELLI.map(function(L){ return [L[0],L[1]]; }),k)+"</select>"
++"<div class='stc-row'><select data-t='font' class='stc-font' title='Carattere'>"+Object.keys(FONTS).map(function(f){ return "<option value='"+f+"'"+(f===x.font?" selected":"")+" style=\"font-family:"+FONTS[f].css.replace(/"/g,"'")+"\">"+esc(FONTS[f].l)+"</option>"; }).join("")+"</select>"
++"<select data-t='pt' class='stc-pt' title='Dimensione (punti)'>"+dims.map(function(d){ return "<option value='"+d+"'"+(d===x.pt?" selected":"")+">"+String(d).replace(".",",")+"</option>"; }).join("")+"</select></div>"
++"<div class='stc-row'>"+bt("b","G","Grassetto","font-weight:700")+bt("i","C","Corsivo","font-style:italic;font-family:Georgia,serif")+bt("s","S","Sottolineato","text-decoration:underline")+bt("u","AA","Tutto maiuscolo","font-size:11px;font-weight:700")
++"<label class='stc-tcol' title='Colore del testo'><input type='color' data-t='col' value='"+esc(x.col||(k==="det"?ST.sec:k==="prezzo"?ST.prezzo:(k==="prod"||k==="vino"||k==="indice")?ST.testo:ST.tit))+"'><span style='--c:"+esc(x.col||(k==="det"?ST.sec:k==="prezzo"?ST.prezzo:(k==="prod"||k==="vino"||k==="indice")?ST.testo:ST.tit))+"'>A</span></label>"
++(x.col?"<button type='button' class='stc-tb' data-t='colauto' title='Torna al colore del tema'>↺</button>":"")
++"<select data-t='al' class='stc-al' title='Allineamento' "+(tit?"":"disabled")+">"+opzioni([["","≡ Come gli altri titoli"],["sinistra","⇤ Sinistra"],["centro","↔ Centro"],["destra","⇥ Destra"]],tit?x.al:"")+"</select></div>"
++"<div class='stc-row stc-links'><button type='button' class='stc-lk' data-t='tuttifont'>Usa questo carattere ovunque</button><button type='button' class='stc-lk' data-t='resetel'>Ripristina questo elemento</button></div>"
++"</div>";
+}
 function pannello(){
-var fontArr=Object.keys(FONTS).map(function(k){ return [k,FONTS[k].l]; });
+var mm=valMargini();
 return ""
-+"<details open><summary>Cosa stampare</summary><div class='stc-g'>"
-+["tutto|Carta completa con i calici","calici|Solo al calice","bottiglie|Solo bottiglie","breve|Carta breve","brevecal|Carta breve con i calici"].map(function(s,i){
-var p=s.split("|"); return "<label class='stc-c'><input type='radio' name='stc-m' value='"+p[0]+"'"+(i===0?" checked":"")+">"+p[1]+"</label>"; }).join("")
-+"<label class='stc-c'><input type='checkbox' id='stc-zero'>Anteprima: includi i vini a giacenza zero</label>"
-+"<div class='stc-sep'></div>"
-+chk("copertina","Copertina")+chk("logo","Logo e cavallino in copertina")+chk("indice","Indice")+chk("noteLegali","Note legali (allergeni, minori, dati società)")
-+chk("numeriPagina","Numeri di pagina")+chk("testatina","Testatina con la sezione in corso")+chk("nuovaPagina","Ogni sezione inizia su una pagina nuova")
++"<details open><summary>Testo</summary><div class='stc-g'><div id='stc-barra' style='width:100%'>"+barra()+"</div>"
++campo("Allineamento generale dei titoli",sel("allineaTitoli",[["sinistra","A sinistra"],["centro","Centrati"],["destra","A destra"]]))
++campo("Interlinea",sel("interlinea",[[1.2,"Stretta (1,2)"],[1.3,"1,3"],[1.4,"Normale (1,4)"],[1.5,"1,5"],[1.6,"Ampia (1,6)"],[1.8,"Molto ampia (1,8)"]]))
++"</div></details>"
+
++"<details><summary>Cosa stampare</summary><div class='stc-g'>"
++campo("Carta","<select id='stc-m'>"+opzioni([["tutto","Completa con i calici"],["calici","Solo al calice"],["bottiglie","Solo bottiglie"],["breve","Carta breve"],["brevecal","Carta breve con i calici"]],"tutto")+"</select>")
++campo("Sotto il nome del vino",selX("dett",[["vz","Vitigni e zona"],["v","Solo vitigni"],["z","Solo zona"],["-","Niente"]],valDett()))
++"<div class='stc-2c'>"+chk("mostraAnnata","Annata")+chk("mostraFormato","Formato (Magnum…)")+chk("copertina","Copertina")+chk("logo","Logo in copertina")+chk("indice","Indice")+chk("noteLegali","Note legali")
++chk("numeriPagina","Numeri di pagina")+chk("testatina","Testatina")+chk("nuovaPagina","Sezioni su pagina nuova")+"<label class='stc-c'><input type='checkbox' id='stc-zero'>Anche giacenza zero</label></div>"
 +campo("Frase in copertina","<input data-o='slogan' value='"+esc(ST.slogan)+"'>",true)
 +campo("Sottotitolo copertina","<input data-o='sottotitolo' value='"+esc(ST.sottotitolo)+"' placeholder='automatico (Carta dei vini, Al calice…)'>",true)
 +"</div></details>"
 
-+"<details open><summary>Titoli, nazioni, regioni, vini: grandezza e stile</summary><div class='stc-g'>"
-+"<p class='stc-h'>Per ogni livello: grandezza, <b>G</b> grassetto, <b>AA</b> maiuscolo, <i>C</i> corsivo, e quale carattere usare.</p>"
-+LIVELLI.map(function(L){ var x=ST.liv[L[0]], k=L[0];
-function tg(q,t,tit){ return "<label class='stc-tg' title='"+tit+"'><input type='checkbox' data-lv='"+k+"."+q+"' "+(x[q]?"checked":"")+"><span>"+t+"</span></label>"; }
-return "<div class='stc-lv'><div class='stc-lvh'><span>"+esc(L[1])+"</span><output data-lvout='"+k+"'>"+x.s+"%</output></div>"
-+"<div class='stc-lvr'><input type='range' min='50' max='220' step='5' value='"+x.s+"' data-lv='"+k+".s'>"
-+tg("b","G","Grassetto")+tg("u","AA","Maiuscolo")+tg("i","C","Corsivo")
-+"<select data-lv='"+k+".f'><option value='t'"+(x.f==="t"?" selected":"")+">Car. titoli</option><option value='x'"+(x.f==="x"?" selected":"")+">Car. testo</option></select></div></div>"; }).join("")
-+"</div></details>"
-+"<details><summary>Ordine e nomi delle sezioni</summary><div class='stc-g'>"
-+"<p class='stc-h'>Trascina o usa le frecce. La spunta mostra o nasconde la voce; nel campo puoi scrivere il nome che vuoi in carta (svuotalo per tornare all'originale).</p>"
-+"<ul class='stc-l' id='stc-l-sez'></ul>"
-+"<p class='stc-h'>Ordine e nomi dentro «Altri formati»</p><ul class='stc-l' id='stc-l-fmt'></ul>"
++"<details><summary>Pagina e colori</summary><div class='stc-g'>"
++campo("Tema colori",selX("tema",PALETTE.map(function(p,i){ return [String(i),p.l]; }),valTema()))
++campo("Formato pagina",sel("pagina",Object.keys(PAGINE).map(function(k){ return [k,PAGINE[k].l]; })))
++"<div class='stc-cols'>"+col("bg","Sfondo")+col("tit","Titoli")+col("testo","Testo")+col("sec","Dettagli")+col("prezzo","Prezzi")+"</div>"
++campo("Margini",selX("margini",Object.keys(MARGINI).map(function(k){ return [k,MARGINI[k][2]]; }),mm))
++campo("Spazi tra i blocchi",selX("spazi",Object.keys(SPAZI).map(function(k){ return [k,SPAZI[k][1]]; }),valSpazi()))
++campo("Prezzo",selX("prezzo",PREZZI,ST.valuta+"|"+ST.decimali))
++campo("Separatori",selX("sep",[["-","Nessuno"],["p","Puntini fino al prezzo"],["l","Linea tra i produttori"],["pl","Puntini e linee"]],valSep()))
 +"</div></details>"
 
-+"<details><summary>Nazioni e regioni</summary><div class='stc-g'>"
-+campo("Raggruppa i vini per",sel("raggruppa",[["regione","Nazione → regione"],["paese","Solo nazione"],["nessuno","Nessun raggruppamento (solo produttori)"]]),true)
-+"<p class='stc-h'>Ordine e nomi delle nazioni (scrivi nel campo per cambiare il nome in carta)</p><ul class='stc-l' id='stc-l-paesi'></ul>"
-+campo("Ordine e nomi delle regioni di","<select id='stc-paese-reg'></select>",true)
++"<details><summary>Ordine e nomi</summary><div class='stc-g'>"
++"<p class='stc-h'>Trascina o usa le frecce; la spunta mostra o nasconde; nel campo scrivi il nome che vuoi in carta.</p>"
++campo("Sezioni","<ul class='stc-l' id='stc-l-sez'></ul>",true)
++campo("Altri formati","<ul class='stc-l' id='stc-l-fmt'></ul>",true)
++campo("Raggruppa i vini per",sel("raggruppa",[["regione","Nazione → regione"],["paese","Solo nazione"],["nessuno","Solo produttori"]]))
++campo("Produttori",sel("ordProduttori",[["az","A → Z"],["za","Z → A"],["prezzo","Prezzo più basso prima"],["prezzoDesc","Prezzo più alto prima"]]))
++campo("Vini dello stesso produttore",sel("dentroProduttore",[["nome","Per nome"],["prezzo","Prezzo crescente"],["prezzoDesc","Prezzo decrescente"],["annata","Annata più vecchia prima"],["annataDesc","Annata più giovane prima"]]),true)
++campo("Nazioni","<ul class='stc-l' id='stc-l-paesi'></ul>",true)
++campo("Regioni di","<select id='stc-paese-reg'></select>",true)
 +"<ul class='stc-l' id='stc-l-reg'></ul>"
 +"<button type='button' class='stc-mini' id='stc-geo-reset'>Ripristina ordine e nomi classici</button>"
-+"</div></details>"
-
-+"<details><summary>Ordine di produttori e vini</summary><div class='stc-g'>"
-+campo("Produttori",sel("ordProduttori",[["az","Alfabetico A → Z"],["za","Alfabetico Z → A"],["prezzo","Dal prezzo più basso"],["prezzoDesc","Dal prezzo più alto"]]),true)
-+campo("Vini di uno stesso produttore",sel("dentroProduttore",[["nome","Per nome"],["prezzo","Prezzo crescente"],["prezzoDesc","Prezzo decrescente"],["annata","Annata, dalla più vecchia"],["annataDesc","Annata, dalla più giovane"]]),true)
-+"</div></details>"
-
-+"<details><summary>Caratteri e grandezza generale</summary><div class='stc-g'>"
-+campo("Carattere dei titoli","<select data-o='fontTitoli'>"+opzioni(fontArr,ST.fontTitoli)+"</select>")
-+campo("Carattere del testo","<select data-o='fontTesto'>"+opzioni(fontArr,ST.fontTesto)+"</select>")
-+campo("Grandezza del testo",rng("scala",70,140,1,"%"),true)
-+campo("Interlinea",rng("interlinea",1.1,1.9,0.05,""),true)
-+campo("Spazio tra i blocchi",rng("spazi",50,180,5,"%"),true)
-
-+campo("Allineamento titoli",sel("allineaTitoli",[["sinistra","A sinistra"],["centro","Centrati"]]))
-+"</div></details>"
-
-+"<details><summary>Colori</summary><div class='stc-g'>"
-+"<div class='stc-pal'>"+PALETTE.map(function(p,i){ return "<button type='button' data-pal='"+i+"' title='"+esc(p.l)+"' style='background:"+p.bg+";color:"+p.tit+";border-color:"+p.sec+"'><b>Aa</b><span>"+esc(p.l)+"</span></button>"; }).join("")+"</div>"
-+"<div class='stc-cols'>"+col("bg","Sfondo")+col("testo","Testo (vini)")+col("tit","Titoli e logo")+col("sec","Dettagli (annate, zone)")+col("prezzo","Prezzi")+"</div>"
-+"</div></details>"
-
-+"<details><summary>Pagina e dettagli</summary><div class='stc-g'>"
-+campo("Formato pagina",sel("pagina",Object.keys(PAGINE).map(function(k){ return [k,PAGINE[k].l]; })))
-+campo("Margine laterale",rng("margineL",8,35,1," mm"),true)
-+campo("Margine sopra e sotto",rng("margineV",8,30,1," mm"),true)
-+campo("Prezzo",sel("valuta",[["pre","€ 45"],["post","45 €"],["nessuna","45 (senza simbolo)"]]))
-+campo("Decimali",sel("decimali",[["auto","Solo se servono"],["sempre","Sempre (45,00)"],["intero","Mai (arrotonda)"]]))
-+chk("puntini","Puntini tra vino e prezzo")+chk("filetti","Linea sottile tra i produttori")
-+chk("mostraVitigno","Mostra i vitigni")+chk("mostraZona","Mostra zona e regione")+chk("mostraAnnata","Mostra l'annata")+chk("mostraFormato","Mostra il formato (Magnum…)")
 +"</div></details>";
 }
 
@@ -899,10 +917,20 @@ var CSS_UI=""
 +"#stc-ov .stc-tg input{display:none}#stc-ov .stc-tg span{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border:1px solid rgba(28,38,154,.3);border-radius:6px;font-size:11.5px;font-weight:700;cursor:pointer;user-select:none}"
 +"#stc-ov .stc-tg input:checked+span{background:"+BLU+";color:"+CREMA+";border-color:"+BLU+"}"
 +"#stc-ov .stc-mini{border:1px solid "+BLU+";background:transparent;color:"+BLU+";border-radius:16px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}"
-+"#stc-ov .stc-pal{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%}"
-+"#stc-ov .stc-pal button{border:1px solid;border-radius:8px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font:inherit}"
-+"#stc-ov .stc-pal b{font-size:18px}#stc-ov .stc-pal span{font-size:10.5px}"
-+"#stc-ov .stc-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;width:100%}"
++"#stc-ov .stc-bar{background:#fff;border:1px solid rgba(28,38,154,.22);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}"
++"#stc-ov .stc-bar select{height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;background:#fff;color:"+BLU+";font:inherit;font-size:13px;padding:0 6px}"
++"#stc-ov .stc-el{width:100%;font-weight:700}"
++"#stc-ov .stc-row{display:flex;gap:5px;align-items:center}"
++"#stc-ov .stc-font{flex:1;min-width:0}#stc-ov .stc-pt{width:66px}#stc-ov .stc-al{flex:1;min-width:0}"
++"#stc-ov .stc-tb{width:32px;height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;background:#fff;color:"+BLU+";cursor:pointer;font-size:14px;flex-shrink:0}"
++"#stc-ov .stc-tb.on{background:"+BLU+";color:"+CREMA+";border-color:"+BLU+"}"
++"#stc-ov .stc-tcol{position:relative;width:32px;height:32px;flex-shrink:0;cursor:pointer}"
++"#stc-ov .stc-tcol input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}"
++"#stc-ov .stc-tcol span{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:1px solid rgba(28,38,154,.3);border-radius:6px;font-weight:700;font-size:15px;pointer-events:none;box-shadow:inset 0 -5px 0 var(--c)}"
++"#stc-ov .stc-links{justify-content:space-between}#stc-ov .stc-lk{border:0;background:none;color:#3A43AA;font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer;padding:0}"
++"#stc-ov .stc-2c{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;width:100%}#stc-ov .stc-2c .stc-c{font-size:12.5px}"
++"#stc-ov .stc-cols{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%}"
++"#stc-ov .stc-col{flex-direction:column;gap:2px!important;font-size:10.5px!important;text-align:center}"
 +"#stc-ov .stc-col{display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer}"
 +"#stc-ov .stc-col input{width:34px;height:26px;border:1px solid rgba(28,38,154,.3);border-radius:6px;padding:0;background:none;cursor:pointer}"
 +"#stc-ov .stc-bot{display:flex;gap:8px;padding:12px 20px 16px;border-top:1px solid rgba(28,38,154,.16);flex-wrap:wrap}"
@@ -976,32 +1004,52 @@ document.body.appendChild(o);
 var pan=document.getElementById("stc-pan");
 disegnaElenchi();
 
-// Campi semplici (data-o)
+// Campi semplici (data-o) e menù composti (data-x)
 function leggi(el){
 var k=el.getAttribute("data-o"); if(!k) return;
 var v=el.type==="checkbox"?el.checked:(el.type==="range"||el.type==="number")?parseFloat(el.value):el.value;
+if(k==="interlinea") v=parseFloat(v);
 ST[k]=v;
-var out=pan.querySelector("output[data-out='"+k+"']");
-if(out) out.textContent=v+(k==="scala"||k==="spazi"?"%":(k==="margineL"||k==="margineV")?" mm":"");
 if(k==="raggruppa"||k==="pagina") zoomPrev=1;
+if(["bg","testo","tit","sec","prezzo"].indexOf(k)>-1){ var t=pan.querySelector("select[data-x=tema]"); if(t){ var vt=valTema(); if(vt==="_"&&!t.querySelector("option[value=_]")) t.insertAdjacentHTML("afterbegin","<option value='_'>Personalizzato</option>"); t.value=vt; } disegnaBarra(); }
 cambiato();
 }
-function leggiLv(t){
-var a=t.getAttribute("data-lv").split("."), x=ST.liv[a[0]]; if(!x) return;
-x[a[1]]=t.type==="checkbox"?t.checked:t.type==="range"?parseFloat(t.value):t.value;
-var out=pan.querySelector("output[data-lvout='"+a[0]+"']"); if(out) out.textContent=x.s+"%";
+function leggiX(el){
+var k=el.getAttribute("data-x"), v=el.value; if(v==="_") return;
+if(k==="dett"){ ST.mostraVitigno=v.indexOf("v")>-1; ST.mostraZona=v.indexOf("z")>-1; }
+else if(k==="sep"){ ST.puntini=v.indexOf("p")>-1; ST.filetti=v.indexOf("l")>-1; }
+else if(k==="margini"){ ST.margineL=MARGINI[v][0]; ST.margineV=MARGINI[v][1]; }
+else if(k==="spazi"){ ST.spazi=SPAZI[v][0]; }
+else if(k==="prezzo"){ var a=v.split("|"); ST.valuta=a[0]; ST.decimali=a[1]; }
+else if(k==="tema"){ var p=PALETTE[+v]; ["bg","testo","tit","sec","prezzo"].forEach(function(q){ ST[q]=p[q]; var c=pan.querySelector("input[data-o='"+q+"']"); if(c) c.value=p[q]; }); disegnaBarra(); }
+var o=el.querySelector("option[value=_]"); if(o) o.remove();
 cambiato();
+}
+function disegnaBarra(){ var b=document.getElementById("stc-barra"); if(b) b.innerHTML=barra(); }
+function barraAzione(t,ev){
+var q=t.getAttribute("data-t"), k=UI.liv||"sez", x=ST.liv[k];
+if(q==="el"){ UI.liv=t.value; disegnaBarra(); return; }
+if(q==="font") x.font=t.value;
+else if(q==="pt") x.pt=parseFloat(t.value);
+else if(q==="al") x.al=t.value;
+else if(q==="col"){ x.col=t.value; if(ev==="input"){ var sp=t.nextElementSibling; if(sp){ sp.style.setProperty("--c",t.value); sp.className=""; } cambiato(); return; } }
+else if(q==="colauto") x.col="";
+else if(q==="b"||q==="i"||q==="s"||q==="u") x[q]=!x[q];
+else if(q==="tuttifont"){ Object.keys(ST.liv).forEach(function(n){ ST.liv[n].font=x.font; }); if(typeof notify==="function") notify("Carattere applicato a tutti gli elementi"); }
+else if(q==="resetel"){ ST.liv[k]=LIV_DEF()[k]; }
+disegnaBarra(); cambiato();
 }
 pan.addEventListener("input",function(e){
 var t=e.target;
-if(t.hasAttribute("data-lv")&&t.type==="range"){ leggiLv(t); return; }
+if(t.getAttribute("data-t")==="col"){ barraAzione(t,"input"); return; }
 if(t.hasAttribute("data-o")&&t.type!=="checkbox"&&t.tagName!=="SELECT") leggi(t);
 else if(t.hasAttribute("data-ren")){ var li=t.closest("li"), k=li.getAttribute("data-k"), E=elenco(li.getAttribute("data-l")), v=t.value.trim(); if(v&&v!==E.lbl(k)) E.nomi[k]=v; else delete E.nomi[k]; cambiato(); }
 });
 pan.addEventListener("change",function(e){
 var t=e.target;
-if(t.name==="stc-m"||t.id==="stc-zero"){ disegnaElenchi(); programmaAnteprima(); return; }
-if(t.hasAttribute("data-lv")&&t.type!=="range"){ leggiLv(t); return; }
+if(t.id==="stc-m"||t.id==="stc-zero"){ disegnaElenchi(); programmaAnteprima(); return; }
+if(t.hasAttribute("data-t")){ barraAzione(t,"change"); return; }
+if(t.hasAttribute("data-x")){ leggiX(t); return; }
 if(t.id==="stc-paese-reg"){ UI.paeseReg=t.value; disegnaElenco("reg"); return; }
 if(t.hasAttribute("data-o")&&(t.type==="checkbox"||t.tagName==="SELECT"||t.type==="color")){ leggi(t); return; }
 if(t.hasAttribute("data-vis")){
@@ -1014,13 +1062,9 @@ li.classList.toggle("stc-off",!t.checked); cambiato();
 });
 pan.addEventListener("click",function(e){
 var b=e.target.closest("button"); if(!b) return;
+if(b.hasAttribute("data-t")){ barraAzione(b,"click"); return; }
 if(b.hasAttribute("data-su")||b.hasAttribute("data-giu")){
 var li=b.closest("li"); sposta(li.getAttribute("data-l"),li.getAttribute("data-k"),b.hasAttribute("data-su")?-1:1); return;
-}
-if(b.hasAttribute("data-pal")){
-var p=PALETTE[+b.getAttribute("data-pal")];
-["bg","testo","tit","sec","prezzo"].forEach(function(k){ ST[k]=p[k]; var c=pan.querySelector("input[data-o='"+k+"']"); if(c) c.value=p[k]; });
-cambiato(); return;
 }
 if(b.id==="stc-geo-reset"){ ST.paesiOrdine=[]; ST.regOrdine={}; ST.paesiOff=[]; ST.regOff={}; ST.paesiNomi={}; ST.regNomi={}; disegnaElenchi(); cambiato(); }
 });
@@ -1051,7 +1095,7 @@ document.getElementById("stc-reset").onclick=function(){
 var m=modo(), z=zero();
 ST=DEF(); salvaOpt(ST);
 pan.innerHTML=pannello();
-var r=pan.querySelector("input[name=stc-m][value='"+m+"']"); if(r) r.checked=true;
+var r=document.getElementById("stc-m"); if(r) r.value=m;
 var zz=document.getElementById("stc-zero"); if(zz) zz.checked=z;
 disegnaElenchi(); programmaAnteprima();
 if(typeof notify==="function") notify("Stile Furia ripristinato");
