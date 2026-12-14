@@ -178,11 +178,11 @@ var PAGINE={A4:{w:210,h:297,l:"A4 (210×297 mm)"},A5:{w:148,h:210,l:"A5 (148×21
 function DEF(){
 return {
 sezOrdine:SEZ_DEF.slice(), sezOff:[], sezNomi:{},
-formatiOrdine:FORMATI.map(function(F){ return F.k; }), formatiOff:[],
-paesiOrdine:[], paesiOff:[], regOrdine:{}, regOff:{},
+formatiOrdine:FORMATI.map(function(F){ return F.k; }), formatiOff:[], formatiNomi:{},
+paesiOrdine:[], paesiOff:[], paesiNomi:{}, regOrdine:{}, regOff:{}, regNomi:{},
 raggruppa:"regione", ordProduttori:"az", dentroProduttore:"nome",
 fontTitoli:"helvetica", fontTesto:"helvetica", scala:100, interlinea:1.4, spazi:100,
-maiuscTitoli:true, maiuscProduttori:true, allineaTitoli:"sinistra",
+maiuscTitoli:true, maiuscRegioni:true, maiuscProduttori:true, allineaTitoli:"sinistra",
 bg:CREMA, testo:BLU, tit:BLU, sec:BLU3, prezzo:BLU,
 pagina:"A4", margineL:20, margineV:17,
 mostraVitigno:true, mostraZona:true, mostraAnnata:true, mostraFormato:true,
@@ -244,6 +244,8 @@ return (i===0||low.indexOf(w)<0)?w.charAt(0).toUpperCase()+w.slice(1):w;
 }).filter(Boolean).join(", ");
 }
 function abs(p){ try{ return new URL(p,location.href).href; }catch(e){ return p; } }
+function nomePaese(o,p){ var n=o.paesiNomi&&String(o.paesiNomi[p||""]||"").trim(); return n||p; }
+function nomeReg(o,p,r){ var m=o.regNomi&&o.regNomi[p||""]; if(m&&r){ var n=String(m[r]||"").trim(); if(!n){ var k=norm(r); for(var x in m){ if(norm(x)===k&&String(m[x]||"").trim()){ n=String(m[x]).trim(); break; } } } if(n) return n; } return r; }
 function sezNome(o,k){ var n=o.sezNomi&&String(o.sezNomi[k]||"").trim(); return n||SEZ_L[k]||k; }
 
 // ── Dati: stessi criteri della carta pubblica ──────────────────────────────
@@ -303,8 +305,8 @@ var m=[];
 if(o.mostraVitigno&&w.vitigno) m.push(esc(w.vitigno));
 if(o.mostraZona){
 var g=[w.zona];
-if(geo>=1) g.push(w.regione);
-if(geo>=2&&w.paese&&w.paese!=="Italia") g.push(w.paese);
+if(geo>=1) g.push(nomeReg(o,w.paese,w.regione));
+if(geo>=2&&w.paese&&w.paese!=="Italia") g.push(nomePaese(o,w.paese));
 g=g.filter(Boolean).join(" · ");
 if(g) m.push(esc(g));
 }
@@ -346,12 +348,12 @@ function sezioneGeo(o,list,gap){
 if(o.raggruppa==="nessuno") return blocchiProduttore(o,ordinaVini(o,list),2,gap);
 var h="";
 runs(list.slice().sort(cmpGeo(o)),function(w){ return w.paese||""; }).forEach(function(P){
-h+=blocco("l1","<h3 class='l1'>"+esc(P.k||"Altre provenienze")+"</h3>",gap.l1);
+h+=blocco("l1","<h3 class='l1'>"+esc(nomePaese(o,P.k)||"Altre provenienze")+"</h3>",gap.l1);
 if(o.raggruppa==="paese"){ h+=blocchiProduttore(o,ordinaVini(o,P.items),1,gap); return; }
 var regs=runs(P.items,function(w){ return w.regione||""; });
 var named=regs.some(function(R){ return R.k; });
 regs.forEach(function(R){
-if(R.k||named) h+=blocco("l2","<h4 class='l2'>"+esc(R.k||"Altre zone")+"</h4>",gap.l2);
+if(R.k||named) h+=blocco("l2","<h4 class='l2'>"+esc(nomeReg(o,P.k,R.k)||"Altre zone")+"</h4>",gap.l2);
 h+=blocchiProduttore(o,ordinaVini(o,R.items),0,gap);
 });
 });
@@ -419,7 +421,7 @@ if(o.formatiOff.indexOf(fk)>-1) return;
 var F=FORMATI.filter(function(x){ return x.k===fk; })[0]; if(!F) return;
 var l=bott.filter(function(w){ return w.formato!==0.75&&F.t(w.formato); });
 if(!l.length) return;
-ha+=blocco("l1","<h3 class='l1'>"+esc(F.l)+"</h3>",gap.l1);
+ha+=blocco("l1","<h3 class='l1'>"+esc(String(o.formatiNomi[fk]||"").trim()||F.l)+"</h3>",gap.l1);
 tipiOrd.forEach(function(t){
 if(o.sezOff.indexOf(t)>-1) return;
 var lt=l.filter(function(w){ return w.tipo===t; });
@@ -515,7 +517,7 @@ var css=""
 +".titolo{font-size:"+pt(19)+";font-weight:700;text-transform:"+up+";letter-spacing:.02em;line-height:1.1;color:var(--ti);text-align:"+al+"}"
 +".b-sez .titolo{padding-bottom:1mm}"
 +".l1{padding:0 0 1mm;font-size:"+pt(12.5)+";font-weight:700;letter-spacing:.03em;text-transform:"+up+";line-height:1.15;color:var(--ti);text-align:"+al+"}"
-+".l2{font-size:"+pt(11.5)+";font-weight:700;line-height:1.2;color:var(--ti);text-align:"+al+"}"
++".l2{font-size:"+pt(11.5)+";font-weight:700;line-height:1.2;color:var(--ti);text-align:"+al+(o.maiuscRegioni?";text-transform:uppercase;letter-spacing:.03em":"")+"}"
 +".prod-h{display:flex;gap:3mm;align-items:baseline;flex-wrap:wrap}"
 +".prod-n{font-size:"+pt(9.6)+";font-weight:700;letter-spacing:.02em;text-transform:"+upP+";line-height:1.25}"
 +".prod-z{font-size:"+pt(9)+";color:var(--se)}"
@@ -715,14 +717,14 @@ return Object.keys(s).sort(function(a,b){ return regRankO(ST,p,a)-regRankO(ST,p,
 }
 // Descrittori degli elenchi riordinabili
 function elenco(id){
-if(id==="sez") return {items:ST.sezOrdine.slice(),lbl:function(k){ return SEZ_L[k]; },off:ST.sezOff,rinomina:true,
+if(id==="sez") return {items:ST.sezOrdine.slice(),lbl:function(k){ return SEZ_L[k]; },off:ST.sezOff,nomi:ST.sezNomi,
 set:function(a){ ST.sezOrdine=a; }};
-if(id==="fmt") return {items:ST.formatiOrdine.slice(),lbl:function(k){ return (FORMATI.filter(function(F){ return F.k===k; })[0]||{}).l||k; },off:ST.formatiOff,
+if(id==="fmt") return {items:ST.formatiOrdine.slice(),lbl:function(k){ return (FORMATI.filter(function(F){ return F.k===k; })[0]||{}).l||k; },off:ST.formatiOff,nomi:ST.formatiNomi,
 set:function(a){ ST.formatiOrdine=a; }};
-if(id==="paesi") return {items:paesiPresenti(),lbl:function(k){ return k||"Senza nazione"; },off:ST.paesiOff,
+if(id==="paesi") return {items:paesiPresenti(),lbl:function(k){ return k||"Senza nazione"; },off:ST.paesiOff,nomi:ST.paesiNomi,
 set:function(a){ ST.paesiOrdine=a; }};
-if(id==="reg"){ var p=UI.paeseReg; if(!ST.regOff[p]) ST.regOff[p]=[];
-return {items:regioniDi(p),lbl:function(k){ return k; },off:ST.regOff[p],
+if(id==="reg"){ var p=UI.paeseReg; if(!ST.regOff[p]) ST.regOff[p]=[]; if(!ST.regNomi[p]) ST.regNomi[p]={};
+return {items:regioniDi(p),lbl:function(k){ return k; },off:ST.regOff[p],nomi:ST.regNomi[p],
 set:function(a){ ST.regOrdine[p]=a; }}; }
 return null;
 }
@@ -731,7 +733,7 @@ var on=E.off.indexOf(k)<0;
 return "<li class='stc-it"+(on?"":" stc-off")+"' draggable='true' data-l='"+id+"' data-k='"+esc(k)+"'>"
 +"<span class='stc-grip' title='Trascina per spostare'>⋮⋮</span>"
 +"<input type='checkbox' data-vis "+(on?"checked":"")+" title='Mostra in carta'>"
-+(E.rinomina?"<input class='stc-ren' data-ren value='"+esc(ST.sezNomi[k]||"")+"' placeholder='"+esc(E.lbl(k))+"' title='Nome in carta'>":"<span class='stc-lbl'>"+esc(E.lbl(k))+"</span>")
++(E.nomi?"<input class='stc-ren' data-ren value='"+esc(E.nomi[k]||E.lbl(k))+"' placeholder='"+esc(E.lbl(k))+"' title='Nome in carta (svuota per tornare al nome originale)'>":"<span class='stc-lbl'>"+esc(E.lbl(k))+"</span>")
 +"<button type='button' data-su "+(i===0?"disabled":"")+" title='Su'>↑</button>"
 +"<button type='button' data-giu "+(i===n-1?"disabled":"")+" title='Giù'>↓</button></li>";
 }
@@ -784,17 +786,18 @@ var p=s.split("|"); return "<label class='stc-c'><input type='radio' name='stc-m
 +"</div></details>"
 
 +"<details><summary>Ordine e nomi delle sezioni</summary><div class='stc-g'>"
-+"<p class='stc-h'>Trascina o usa le frecce. La spunta mostra o nasconde la sezione; nel campo puoi cambiarne il nome in carta.</p>"
++"<p class='stc-h'>Trascina o usa le frecce. La spunta mostra o nasconde la voce; nel campo puoi scrivere il nome che vuoi in carta (svuotalo per tornare all'originale).</p>"
 +"<ul class='stc-l' id='stc-l-sez'></ul>"
-+"<p class='stc-h'>Ordine dentro «Altri formati»</p><ul class='stc-l' id='stc-l-fmt'></ul>"
++"<p class='stc-h'>Ordine e nomi dentro «Altri formati»</p><ul class='stc-l' id='stc-l-fmt'></ul>"
 +"</div></details>"
 
 +"<details><summary>Nazioni e regioni</summary><div class='stc-g'>"
 +campo("Raggruppa i vini per",sel("raggruppa",[["regione","Nazione → regione"],["paese","Solo nazione"],["nessuno","Nessun raggruppamento (solo produttori)"]]),true)
-+"<p class='stc-h'>Ordine delle nazioni</p><ul class='stc-l' id='stc-l-paesi'></ul>"
-+campo("Ordine delle regioni di","<select id='stc-paese-reg'></select>",true)
++"<p class='stc-h'>Ordine e nomi delle nazioni (scrivi nel campo per cambiare il nome in carta)</p><ul class='stc-l' id='stc-l-paesi'></ul>"
++chk("maiuscRegioni","Regioni in maiuscolo")
++campo("Ordine e nomi delle regioni di","<select id='stc-paese-reg'></select>",true)
 +"<ul class='stc-l' id='stc-l-reg'></ul>"
-+"<button type='button' class='stc-mini' id='stc-geo-reset'>Ripristina ordine classico (nord → sud)</button>"
++"<button type='button' class='stc-mini' id='stc-geo-reset'>Ripristina ordine e nomi classici</button>"
 +"</div></details>"
 
 +"<details><summary>Ordine di produttori e vini</summary><div class='stc-g'>"
@@ -951,7 +954,7 @@ cambiato();
 pan.addEventListener("input",function(e){
 var t=e.target;
 if(t.hasAttribute("data-o")&&t.type!=="checkbox"&&t.tagName!=="SELECT") leggi(t);
-else if(t.hasAttribute("data-ren")){ var li=t.closest("li"); var k=li.getAttribute("data-k"); var v=t.value.trim(); if(v) ST.sezNomi[k]=v; else delete ST.sezNomi[k]; cambiato(); }
+else if(t.hasAttribute("data-ren")){ var li=t.closest("li"), k=li.getAttribute("data-k"), E=elenco(li.getAttribute("data-l")), v=t.value.trim(); if(v&&v!==E.lbl(k)) E.nomi[k]=v; else delete E.nomi[k]; cambiato(); }
 });
 pan.addEventListener("change",function(e){
 var t=e.target;
@@ -976,7 +979,7 @@ var p=PALETTE[+b.getAttribute("data-pal")];
 ["bg","testo","tit","sec","prezzo"].forEach(function(k){ ST[k]=p[k]; var c=pan.querySelector("input[data-o='"+k+"']"); if(c) c.value=p[k]; });
 cambiato(); return;
 }
-if(b.id==="stc-geo-reset"){ ST.paesiOrdine=[]; ST.regOrdine={}; ST.paesiOff=[]; ST.regOff={}; disegnaElenchi(); cambiato(); }
+if(b.id==="stc-geo-reset"){ ST.paesiOrdine=[]; ST.regOrdine={}; ST.paesiOff=[]; ST.regOff={}; ST.paesiNomi={}; ST.regNomi={}; disegnaElenchi(); cambiato(); }
 });
 // Trascinamento delle voci (desktop)
 var trasc=null;
