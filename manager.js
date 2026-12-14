@@ -708,6 +708,12 @@ function calcValoreCarta(w){return (parseFloat(w.prezzoCarta)||0)*(parseInt(w.gi
 // svalutato → vedi diagnostica "Classifica Fornitori" in Plancia). Unico punto
 // di verita': ogni consumer (P&L, plancia, export) deve passare da qui.
 function costoCarico(m,w){ return parseFloat(m?.prezzoAcqLotto)||parseFloat(w?.prezzoAcq)||0; }
+// Costo netto di una riga d'ordine: listino meno sconto di riga e sconto
+// fornitore sull'ordine (stessa formula del totale ordine). Sconto 100% = omaggio.
+function _nettoSconti(base,r,ordine){
+  const sr=parseFloat(r?.scontoRef)||0, so=parseFloat(ordine?.sconto)||0;
+  return Math.round(base*(1-sr/100)*(1-so/100)*10000)/10000;
+}
 // ── VENDITA AL CALICE ────────────────────────────────────────────────────────
 // Calici per bottiglia: valore in scheda (caliciBt) o, se assente, formato/125 ml
 // (0,75 L → 6). Lo scarico a calice registra il RICAVO dei calici venduti
@@ -7258,13 +7264,13 @@ function confermaRicezioneOrdine(){
       wine = wines[wines.length - 1];
     }
 
-    const pAcq=parseFloat(r.prezzoAcq)||parseFloat(wine.prezzoAcq)||0;
+    const pAcq=parseFloat(r.prezzoAcq)?_nettoSconti(parseFloat(r.prezzoAcq),r,ordine):(parseFloat(wine.prezzoAcq)||0);
     const qtyArr=parseInt(r.qtyArr)||0;
     const newLot={id:uid(),data:dataArrivo,fattura,fornitore:fornitureName||wine.distributore||"",
       prezzoAcq:pAcq,iva:r.iva||wine.iva||22,qtyCaricata:qtyArr,qtyRimanente:qtyArr};
 
     // Traccia variazione prezzi sull'oggetto corrente (non muta)
-    const trackedRic=_trackPriceChange(wine, pAcq, null, 'ricezione_ordine');
+    const trackedRic=_trackPriceChange(wine, pAcq||null, null, 'ricezione_ordine');
 
     // Aggiornamento immutabile del vino nell'array globale
     // FIX FORNITORE: aggiorna distributore se il vino non ce l'ha già
@@ -7272,7 +7278,7 @@ function confermaRicezioneOrdine(){
       ...trackedRic,
       distributore: wine.distributore || fornitureName,
       giacenza: (parseInt(wine.giacenza)||0) + qtyArr,
-      prezzoAcq: pAcq,
+      prezzoAcq: pAcq||wine.prezzoAcq, // omaggio (costo 0): resta il costo della scheda
       lots: [...(wine.lots||[]), newLot],
     };
     wines = wines.map(w => w.id === updatedWine.id ? updatedWine : w);
@@ -7385,17 +7391,17 @@ function confermaRicezioneGlobale(){
         wine=wines[wines.length-1];
       }
 
-      const pAcq=parseFloat(r.prezzoAcq)||parseFloat(wine.prezzoAcq)||0;
+      const pAcq=parseFloat(r.prezzoAcq)?_nettoSconti(parseFloat(r.prezzoAcq),r,ordine):(parseFloat(wine.prezzoAcq)||0);
       const newLot={id:uid(),data:dataArrivo,fattura,fornitore:fornitureName||wine.distributore||"",
         prezzoAcq:pAcq,iva:r.iva||wine.iva||22,qtyCaricata:qty,qtyRimanente:qty};
 
       // Traccia variazione prezzo e aggiorna immutabilmente
-      const trackedGlob=_trackPriceChange(wine, pAcq, null, 'ricezione_globale');
+      const trackedGlob=_trackPriceChange(wine, pAcq||null, null, 'ricezione_globale');
       const updatedWine={
         ...trackedGlob,
         distributore: wine.distributore || fornitureName,
         giacenza:(parseInt(wine.giacenza)||0)+qty,
-        prezzoAcq:pAcq,
+        prezzoAcq:pAcq||wine.prezzoAcq, // omaggio (costo 0): resta il costo della scheda
         lots:[...(wine.lots||[]),newLot],
       };
       wines=wines.map(w=>w.id===updatedWine.id?updatedWine:w);
