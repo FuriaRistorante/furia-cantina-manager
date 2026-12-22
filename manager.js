@@ -739,7 +739,18 @@ function _caliciPiano(w, n){
   for(let i=0;i<n;i++){ if(aperta<=0||aperta>=cpb){ bt++; aperta=0; } aperta++; }
   return {cpb, prima, dopo:aperta, bt};
 }
+// Ricavo di uno scarico: se arriva da Tebi vale l'INCASSO reale di cassa (sconti
+// compresi), altrimenti il prezzo di listino. Se la quantita' viene corretta dopo
+// l'import, l'incasso si riproporziona. Incasso 0 = dato assente nel report → listino.
+// Nei locali con servizioBottiglia verificare che l'incasso Tebi non lo includa gia'.
 function calcRicavoMovimento(m,w){
+  const inc=parseFloat(m?.tebi?.incasso)||0, q=parseFloat(m?.tebi?.q)||0;
+  if(inc>0 && q>0) return inc*((parseInt(m.calici)||parseInt(m.qty)||0)/q);
+  return calcRicavoListino(m,w);
+}
+// Sconto concesso in cassa = listino − incassato (0 per gli scarichi a mano).
+function calcScontoMovimento(m,w){ return calcRicavoListino(m,w)-calcRicavoMovimento(m,w); }
+function calcRicavoListino(m,w){
   // Quartino: m.calici = volume scalato (in calici), il ricavo è a quartino.
   if(m && (parseInt(m.quartini)||0)>0){
     const pq = (m.prezzoQuartinoSnap!=null) ? (parseFloat(m.prezzoQuartinoSnap)||0) : (parseFloat(w?.prezzoQuartino)||0);
@@ -792,7 +803,7 @@ function _fifoShort(wineId, wineName, rem){
     notify(`Lotti FIFO incompleti per ${wineName||wineId}: ${rem} bt non tracciate`,"err");
   }
 }
-// Ricavo complessivo incassato dal cliente = vino a prezzo carta + servizio.
+// Ricavo complessivo incassato dal cliente = vino (incasso Tebi o prezzo carta) + servizio.
 function calcRicavoTotaleMovimento(m,w){ return calcRicavoMovimento(m,w) + calcServizioMovimento(m); }
 // Scorporo IVA da un importo lordo (prezzi al pubblico = IVA inclusa).
 function _scorporo(lordo, aliquota){
@@ -3744,7 +3755,8 @@ function _plCompute(){
     const rv=arr.reduce((a,m)=>a+calcRicavoMovimento(m,m.wine),0);
     const sv=arr.reduce((a,m)=>a+calcServizioMovimento(m),0);
     const co=arr.reduce((a,m)=>a+calcCostoMovimento(m,m.wine),0);
-    return {qty:q, ricavoVino:rv, servizio:sv, ricavo:rv+sv, costo:co, margine:rv+sv-co};
+    const sc=arr.reduce((a,m)=>a+calcScontoMovimento(m,m.wine),0);
+    return {qty:q, sconti:sc, ricavoVino:rv, servizio:sv, ricavo:rv+sv, costo:co, margine:rv+sv-co};
   };
   const A=_agg(vendFilt), P=_agg(vendPrev);
   const serviziPer=_plServizi(R.da,R.a)||1, serviziPrev=_plServizi(R.prevDa,R.prevA)||1;
@@ -3985,7 +3997,7 @@ function _plCompute(){
   return {
     s, wineMap, nazioni, regioniFiltrate, tipoList,
     R, P, serviziPer, serviziPrev,
-    totQty, totRicavoVino, totServizio, totRicavo, totCosto, totMargine,
+    totSconti:A.sconti, totQty, totRicavoVino, totServizio, totRicavo, totCosto, totMargine,
     foodCostPct, ricavoPerServizio, ricavoPerBt, btPerServizio,
     trendData, topMargin, bestSellers, maxQty, tipoPie,
     acquistiData, periodoLabels,
@@ -4084,7 +4096,7 @@ function _plSec2Vendite(D){
   // Fila principale: le tre letture che decidono il periodo
   const fc=D.foodCostPct, fcOk=fc<=35, fcCol=fcOk?"var(--green,#30D158)":"var(--red,#FF453A)";
   html+=`<div class="pl-hero">
-    <div class="kpi-card"><div class="kpi-label">Ricavo del periodo</div><div class="kpi-val">${fmt(D.totRicavo)}</div><div class="kpi-sub">${_plDelta(D.totRicavo,P.ricavo)}${D.totServizio>0?`<br><span style="color:var(--txt4)">vino ${fmt(D.totRicavoVino)} + servizio ${fmt(D.totServizio)}</span>`:""}</div></div>
+    <div class="kpi-card"><div class="kpi-label">Ricavo del periodo</div><div class="kpi-val">${fmt(D.totRicavo)}</div><div class="kpi-sub">${_plDelta(D.totRicavo,P.ricavo)}${D.totServizio>0?`<br><span style="color:var(--txt4)">vino ${fmt(D.totRicavoVino)} + servizio ${fmt(D.totServizio)}</span>`:""}${D.totSconti>0.5?`<br><span style="color:var(--txt4)">sconti in cassa −${fmt(D.totSconti)} (${fmtN(D.totSconti/(D.totRicavoVino+D.totSconti)*100,1)}% sul listino)</span>`:""}</div></div>
     <div class="kpi-card"><div class="kpi-label">Margine realizzato</div><div class="kpi-val" style="color:${D.totMargine>=0?"var(--txt)":"var(--red,#FF453A)"}">${fmt(D.totMargine)}</div><div class="kpi-sub">${_plDelta(D.totMargine,P.margine)}<br><span style="color:var(--txt4)">${D.totRicavo?fmtN(D.totMargine/D.totRicavo*100,1)+"% del ricavo":"—"}</span></div></div>
     <div class="kpi-card"><div class="kpi-label">Costo merce</div><div class="kpi-val" style="color:${fcCol}">${fmtN(fc,1)}%</div>
       <div class="pl-gauge" title="obiettivo ≤ 35%"><i style="width:${Math.min(100,fc/60*100)}%;background:${fcCol}"></i><b style="left:${35/60*100}%"></b></div>
