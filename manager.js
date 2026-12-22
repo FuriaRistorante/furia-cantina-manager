@@ -3614,8 +3614,14 @@ function _serviziDelGiorno(dataISO){
 }
 // Numero di SERVIZI di apertura nell'intervallo (rispetta i doppi servizi).
 function _plServizi(daISO,aISO){
+  // Oggi (e i giorni futuri) contano solo se hanno gia' scarichi: altrimenti la
+  // media per servizio scende finche' le vendite della giornata non sono caricate.
+  const oggi=_isoD(new Date());
+  const conVendite=new Set(movements.filter(m=>m && !m.deleted && m.tipo==="scarico").map(m=>String(m.data||"").slice(0,10)));
   let n=0, d=_parseD(daISO); const fine=_parseD(aISO);
-  while(d<=fine){ n+=_serviziDelGiorno(_isoD(d)); d=_shiftD(d,1); }
+  while(d<=fine){ const g=_isoD(d);
+    if(g<oggi || conVendite.has(g)) n+=_serviziDelGiorno(g);
+    d=_shiftD(d,1); }
   return n;
 }
 // Chiusure straordinarie (ferie, turni, festivi): giorni in cui il locale NON ha
