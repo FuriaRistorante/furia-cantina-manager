@@ -3714,16 +3714,23 @@ function _plBigCard(label,val,sub,color){
 function _plSegBtn(attivo,val,label,fn){
   return `<button onclick="${fn}('${val}')" style="padding:6px 12px;font-size:12px;font-family:inherit;letter-spacing:.04em;cursor:pointer;border:1px solid ${attivo?"rgba(var(--amber3-rgb,180,83,9),.55)":"var(--border)"};background:${attivo?"rgba(var(--amber-rgb,255,159,10),.14)":"transparent"};color:${attivo?"var(--amber)":"var(--txt3)"}">${label}</button>`;
 }
-// Tabella generica top-10 (dead stock, rotazione).
-function _plTbl(title,icon,rows,cols,empty){
-  return `<div class="card" style="padding:0">
-    <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px"><span style="color:var(--amber3)">${icon}</span><span style="font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--txt2)">${title}</span>${rows.length>10?`<span style="margin-left:auto;font-size:12px;color:var(--txt4)">top 10 di ${rows.length}</span>`:""}</div>
-    ${rows.length===0?`<div style="padding:28px;text-align:center;color:#30D158;font-size:12px">${empty}</div>`:`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px">
-      <thead><tr style="border-bottom:1px solid var(--border)">${cols.map(c=>`<th style="text-align:${c.r?'right':'left'};padding:7px ${c.r?'12px':'20px'};color:var(--txt4);font-weight:500;font-size:11px;letter-spacing:.08em;text-transform:uppercase">${c.h}</th>`).join("")}</tr></thead>
-      <tbody>${rows.slice(0,10).map(row=>`<tr style="border-bottom:1px solid var(--border)">${cols.map(c=>`<td style="padding:7px ${c.r?'12px':'20px'};text-align:${c.r?'right':'left'};${c.style||'color:var(--txt2)'}">${c.render(row)}</td>`).join("")}</tr>`).join("")}</tbody>
-    </table></div>`}
+// Card con titolo e, a destra, un menu' a tendina opzionale (Vini venduti, Vini fermi).
+var _plOrdV="qty";   // ordinamento "Vini venduti": qty | marg | perc
+var _plFermi=90;     // soglia in giorni di "Vini fermi"
+function _plCardLista(title,icon,sel,righe,vuoto,footer){
+  return `<div class="card" style="padding:0;margin-bottom:12px">
+    <div style="padding:10px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:var(--amber3)">${icon}</span><span style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--txt2);flex:1;min-width:120px">${title}</span>${sel||""}</div>
+    ${righe.length?`<div style="padding:4px 16px">${righe.join("")}</div>`:`<div style="padding:24px;text-align:center;color:var(--txt4);font-size:12px">${vuoto}</div>`}${footer||""}
   </div>`;
 }
+function _plRigaVino(nome,annata,prod,destra,sotto){
+  return `<div style="padding:8px 0;border-bottom:1px solid var(--border2)"><div style="display:flex;align-items:center;gap:10px">
+    <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${h(nome)}${annata?` <span style="color:var(--txt4)">${h(annata)}</span>`:""}</div><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt4);font-size:12px">${h(prod||"—")}</div></div>
+    <div style="text-align:right;white-space:nowrap;font-size:12px">${destra}</div></div>${sotto||""}</div>`;
+}
+// Fasce di prezzo in carta (limite superiore compreso).
+const _PL_FASCE=[[35,"fino a 35 €"],[50,"36–50 €"],[75,"51–75 €"],[100,"76–100 €"],[Infinity,"oltre 100 €"]];
+function _plFascia(p){ return _PL_FASCE.findIndex(f=>p<=f[0]); }
 
 // ─── PLANCIA · COMPUTE ────────────────────────────────────────────────────────
 // Unico punto di calcolo della dashboard: restituisce il contesto D consumato
@@ -3740,7 +3747,7 @@ function _plCompute(){
   const regioniFiltrate=analyticsNazione?[...(_naz2reg[analyticsNazione]||new Set())].sort():regioni;
 
   const _EPOCH="2026-01-01";
-  const _mov=movements.filter(m=>(m.data||"")>=_EPOCH);
+  const _mov=movements.filter(m=>!m.deleted&&(m.data||"")>=_EPOCH);
   const _pf=_plPf;
 
   // ── VENDITE filtrate (periodo + regione/tipologia/nazione) ──
@@ -3770,22 +3777,36 @@ function _plCompute(){
   // Trend alla granularità scelta, sull'intervallo selezionato
   const monthMap={};
   _plBuckets(R.da,R.a,_plGran).forEach(k=>{ monthMap[k]={key:k,label:_plBucketLabel(k,_plGran),ricavo:0,costo:0,vendute:0}; });
-  const wineMarginMap={};
   vendFilt.forEach(m=>{
     const key=_plBucket(m.data||"",_plGran);
     if(monthMap[key]){monthMap[key].ricavo+=calcRicavoTotaleMovimento(m,m.wine);monthMap[key].costo+=calcCostoMovimento(m,m.wine);monthMap[key].vendute+=m.qty;}
-    const mb=calcRicavoMovimento(m,m.wine)-calcCostoMovimento(m,m.wine);
-    if(!wineMarginMap[m.wineId]) wineMarginMap[m.wineId]={name:m.wine.nome,margine:0,qty:0};
-    wineMarginMap[m.wineId].margine+=mb; wineMarginMap[m.wineId].qty+=m.qty;
   });
   const trendData=Object.values(monthMap).map(d=>({...d,margine:d.ricavo-d.costo}));
-  const topMargin=Object.values(wineMarginMap).sort((a,b)=>b.margine-a.margine).slice(0,10);
 
-  // Best sellers Top 5
-  const bySales={};
-  vendFilt.forEach(m=>{if(!bySales[m.wineId])bySales[m.wineId]={wineName:m.wineName,produttore:m.produttore,qty:0,ricavo:0,costo:0};bySales[m.wineId].qty+=m.qty;bySales[m.wineId].ricavo+=calcRicavoMovimento(m,m.wine);bySales[m.wineId].costo+=calcCostoMovimento(m,m.wine);});
-  const bestSellers=Object.values(bySales).sort((a,b)=>b.qty-a.qty).slice(0,5);
-  const maxQty=bestSellers[0]?.qty||1;
+  // VINI VENDUTI nel periodo: una riga per vino, ordinamento scelto dal menu'.
+  const byVino={};
+  vendFilt.forEach(m=>{
+    const b=byVino[m.wineId]||(byVino[m.wineId]={nome:m.wine.nome,annata:m.wine.annata,produttore:m.wine.produttore,resto:parseInt(m.wine.giacenza)||0,qty:0,calici:0,ricavo:0,costo:0});
+    b.qty+=parseInt(m.qty)||0; b.calici+=parseInt(m.calici)||0; b.ricavo+=calcRicavoTotaleMovimento(m,m.wine); b.costo+=calcCostoMovimento(m,m.wine);
+  });
+  const viniVenduti=Object.values(byVino).map(b=>({...b,marg:b.ricavo-b.costo,perc:b.ricavo>0?(b.ricavo-b.costo)/b.ricavo*100:null}));
+  const _ordV={ qty:(a,b)=>b.qty-a.qty||b.marg-a.marg, marg:(a,b)=>b.marg-a.marg, perc:(a,b)=>(a.perc??Infinity)-(b.perc??Infinity) };
+  viniVenduti.sort(_ordV[_plOrdV]||_ordV.qty);
+
+  // FASCE DI PREZZO: bottiglie intere vendute (niente calici) contro bottiglie in
+  // cantina, con gli stessi filtri nazione/regione/tipologia.
+  const fasce=_PL_FASCE.map(f=>({label:f[1],vend:0,ricavo:0,costo:0,stock:0}));
+  vendFilt.forEach(m=>{
+    if((parseInt(m.calici)||0)>0) return;
+    const f=_plFascia(m.prezzoCartaSnap!=null?_pf(m.prezzoCartaSnap):_pf(m.wine.prezzoCarta)); if(!fasce[f]) return;
+    fasce[f].vend+=parseInt(m.qty)||0; fasce[f].ricavo+=calcRicavoTotaleMovimento(m,m.wine); fasce[f].costo+=calcCostoMovimento(m,m.wine);
+  });
+  wines.forEach(w=>{
+    const g=parseInt(w.giacenza)||0, p=_pf(w.prezzoCarta); if(g<=0||p<=0) return;
+    if((analyticsNazione&&_wineNaz[w.id]!==analyticsNazione)||(analyticsRegione&&w.regione!==analyticsRegione)||(analyticsTipo&&w.tipologia!==analyticsTipo)) return;
+    fasce[_plFascia(p)].stock+=g;
+  });
+  const fasceVend=fasce.reduce((a,f)=>a+f.vend,0), fasceStock=fasce.reduce((a,f)=>a+f.stock,0);
 
   // STOCK per tipologia (snapshot)
   const _giacByTipo=wines.reduce((acc,w)=>{if(w.giacenza>0)acc[w.tipologia]=(acc[w.tipologia]||0)+w.giacenza;return acc;},{});
@@ -3941,7 +3962,7 @@ function _plCompute(){
     if(d&&(!lastSale[m.wineId]||d>lastSale[m.wineId])) lastSale[m.wineId]=d;
     if(d>=cutoff90) sold90[m.wineId]=(sold90[m.wineId]||0)+m.qty;
   });
-  const deadStock=[], markupRows=[];
+  const viniFermi=[], markupRows=[];
   let inCartaCount=0, frescoCount=0, cartaSenzaPrezzo=0, capitaleFermo=0;
   wines.forEach(w=>{
     const g=parseInt(w.giacenza)||0;
@@ -3951,20 +3972,19 @@ function _plCompute(){
     if(w.inFresco) frescoCount++;
     if(g>0&&carta<=0) cartaSenzaPrezzo++;
     if(g>0){
-      const ls=lastSale[w.id];
-      const giorni=ls?_days(new Date(ls),nowD):null;
-      if(giorni===null||giorni>=180){ capitaleFermo+=calcValore(w); deadStock.push({nome:w.nome,produttore:w.produttore,g,valore:calcValore(w),giorni}); }
+      // Fermo da: ultima vendita o, se piu' recente, arrivo del lotto piu' vecchio
+      // ancora in cantina. Cosi' un vino appena comprato non risulta fermo.
+      const arr=(w.lots||[]).filter(l=>(parseInt(l.qtyRimanente)||0)>0&&l.data).map(l=>String(l.data).slice(0,10)).sort()[0]||"";
+      const da=[arr,lastSale[w.id]||""].sort()[1], gg=da?_days(new Date(da),nowD):null; // null = data ignota
+      const eta=arr?_days(new Date(arr),nowD):null, v90=sold90[w.id]||0;
+      const mesi=v90>0?g/(v90/90)/30:null;
+      const fermo=gg===null||gg>=_plFermi, lento=!fermo&&mesi!==null&&mesi>12&&(eta===null||eta>=90);
+      if(fermo||lento){ capitaleFermo+=calcValore(w); viniFermi.push({nome:w.nome,annata:w.annata,produttore:w.produttore,g,valore:calcValore(w),
+        stato:lento?`scorta per ${Math.round(mesi)} mesi`:gg===null?"mai venduto":`fermo da ${gg} gg`}); }
     }
     if(carta>0&&costo>0) markupRows.push(carta/costo);
   });
-  deadStock.sort((a,b)=>b.valore-a.valore);
-
-  // Rotazione (DIO), slow movers in alto
-  const rotazione=wines.filter(w=>(parseInt(w.giacenza)||0)>0).map(w=>{
-    const g=parseInt(w.giacenza)||0;
-    const perDay=(sold90[w.id]||0)/90;
-    return {nome:w.nome,produttore:w.produttore,annata:w.annata,g,venduti90:sold90[w.id]||0,dio:perDay>0?g/perDay:Infinity};
-  }).sort((a,b)=>b.dio-a.dio);
+  viniFermi.sort((a,b)=>b.valore-a.valore);
 
   const markupMed=markupRows.length?markupRows.reduce((a,x)=>a+x,0)/markupRows.length:0;
 
@@ -3999,7 +4019,7 @@ function _plCompute(){
     R, P, serviziPer, serviziPrev,
     totSconti:A.sconti, totQty, totRicavoVino, totServizio, totRicavo, totCosto, totMargine,
     foodCostPct, ricavoPerServizio, ricavoPerBt, btPerServizio,
-    trendData, topMargin, bestSellers, maxQty, tipoPie,
+    trendData, viniVenduti, fasce, fasceVend, fasceStock, tipoPie,
     acquistiData, periodoLabels,
     ordiniOpen, ordiniPending, ordiniValTot, ordiniQtyTot,
     kpiStato1, kpiStato2,
@@ -4011,7 +4031,7 @@ function _plCompute(){
     totAcqQty, totAcqNetto, totAcqIva, totAcqConIva,
     reportForn, pageForn, pageStart, FORN_PAGE, nPagesF, totSpesaForn, totBtForn, totValMag,
     reportMag, pageMag, magStart, MAG_PAGE, nPagesM, totMagBt, totMagVal, totMagCarta,
-    deadStock, capitaleFermo, rotazione,
+    viniFermi, capitaleFermo,
     inCartaCount, frescoCount, cartaSenzaPrezzo, markupMed, paretoPct, top20n, coperturaPct,
     cEsaur, cMin, cRiord, cashData,
   };
@@ -4031,7 +4051,7 @@ function _plSec1Direzione(D){
     <div class="pl-h" style="margin-top:4px">Cassa · ultimi 30 giorni</div>
     <div class="pl-mini-grid">
       ${_plBigCard("Costo carichi",fmt(D.costo30),fmtN(D.cQ30,0)+" bt · IVA incl.","var(--txt)")}
-      ${_plBigCard("Ricavo scarichi",fmt(D.ricavo30),fmtN(D.sQ30,0)+" bt · a carta","var(--green,#30D158)")}
+      ${_plBigCard("Ricavo scarichi",fmt(D.ricavo30),fmtN(D.sQ30,0)+" bt · incasso Tebi o prezzo carta","var(--green,#30D158)")}
       ${_plBigCard("Flusso netto",(D.netto30>=0?"+":"")+fmt(D.netto30),"ricavo − costo carichi",D.netto30>=0?"var(--green,#30D158)":"var(--red,#FF453A)")}
     </div>`;
 }
@@ -4112,7 +4132,7 @@ function _plSec2Vendite(D){
       {label:"Servizi nel periodo",value:D.serviziPer,cls:"",sub:`${R.giorni} giorni di calendario`},
     ].map(_plKpiCard).join("")}
   </div>`;
-  // Trend | Top 10 margine
+  // Trend | Fasce di prezzo
   html+=`<div class="kpi-grid g2" style="margin-bottom:20px">
     <div class="card">
       <div class="section-label"><span>${ic("trend")} Andamento per ${_plGran==="giorno"?"Giorno":_plGran==="settimana"?"Settimana":"Mese"}</span></div>
@@ -4120,36 +4140,26 @@ function _plSec2Vendite(D){
       <div style="font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--txt3);margin:10px 0 4px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#3b82f6;margin-right:6px;vertical-align:middle"></span>Margine</div><div class="chart-container" style="height:130px"><canvas id="ch-trend-margine"></canvas></div>
     </div>
     <div class="card">
-      <div class="section-label"><span>${ic("euro")} Top 10 per Margine Realizzato</span></div>
-      ${D.topMargin.length===0?`<div style="text-align:center;padding:24px;color:var(--txt4);font-size:12px">Nessuna vendita registrata</div>`:`<div class="chart-container" style="height:300px"><canvas id="ch-topmargin"></canvas></div>`}
+      <div class="section-label"><span>${ic("euro")} Vendite per fascia di prezzo in carta</span></div>
+      <div style="font-size:12px;color:var(--txt4);margin:-6px 0 10px"><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--amber);margin-right:5px"></span>vendute nel periodo (${D.fasceVend} bt) &nbsp; <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#8E8E93;margin-right:5px"></span>in cantina (${D.fasceStock} bt)</div>
+      ${D.fasce.map(f=>{const pv=D.fasceVend?f.vend/D.fasceVend*100:0,ps=D.fasceStock?f.stock/D.fasceStock*100:0,fm=f.ricavo>0?f.costo/f.ricavo*100:null;
+        const bar=(p,c,n)=>`<div style="display:flex;align-items:center;gap:8px;margin-top:3px"><div style="flex:1;height:7px;border-radius:4px;background:var(--border2);overflow:hidden"><div style="width:${p}%;height:100%;background:${c}"></div></div><span style="width:84px;text-align:right;font-size:12px;color:var(--txt3);white-space:nowrap">${fmtN(p,0)}% · ${n} bt</span></div>`;
+        return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12px"><span style="color:var(--txt2)">${f.label}</span><span style="color:var(--txt4)">costo merce ${fm===null?"—":`<span style="color:${fm<=35?"var(--green,#30D158)":"var(--red,#FF453A)"}">${fmtN(fm,1)}%</span>`}</span></div>${bar(pv,"var(--amber)",f.vend)}${bar(ps,"#8E8E93",f.stock)}</div>`;}).join("")}
     </div>
   </div>`;
-  // Best Sellers Top 5
-  html+=`<div class="card" style="padding:0;margin-bottom:12px">
-    <div style="padding:12px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px"><span style="color:var(--amber3)">${ic("trophy")}</span><span style="font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--txt2)">Best Sellers — Top 5 per Bottiglie</span></div>
-    <div style="padding:16px;display:flex;flex-direction:column;gap:12px">
-      ${D.bestSellers.length===0?`<div style="text-align:center;padding:24px;color:var(--txt4);font-size:12px">Nessuna vendita registrata</div>`:
-      D.bestSellers.map((b,i)=>{const marg=b.ricavo-b.costo;const mp=b.ricavo?(marg/b.ricavo*100):0;return `<div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
-          <span style="font-size:12px;color:var(--txt4);width:16px">#${i+1}</span>
-          <div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px">${h(b.wineName)}</div><div style="color:var(--txt4);font-size:12px">${h(b.produttore)}</div></div>
-          <div style="text-align:right"><div style="color:var(--amber);font-family:'Montserrat',sans-serif;font-size:1rem">${b.qty} bt</div><div style="color:${mp>=0?"#30D158":"#FF453A"};font-size:12px">${fmtN(mp,1)}% marg.</div></div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;padding-left:26px">
-          <div class="mini-bar"><div class="mini-bar-fill" style="width:${Math.min(100,(b.qty/D.maxQty)*100)}%"></div></div>
-          <span style="font-size:12px;color:#30D158;width:72px;text-align:right">${fmt(marg)}</span>
-        </div>
-      </div>`}).join("")}
-    </div>
-  </div>`;
-  // Rotazione Lenta (subito dopo Best Sellers)
-  const rotCard=_plTbl("Rotazione Lenta · giorni di giacenza (DIO, base 90 gg)",ic("clock"),D.rotazione,[
-    {h:"Vino",render:r=>`<div style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(r.nome)}${r.annata?` <span style="color:var(--txt4);font-size:12px">${h(r.annata)}</span>`:""}</div><div style="color:var(--txt4);font-size:12px">${h(r.produttore||'—')}</div>`},
-    {h:"Giac.",r:true,style:"color:var(--txt3)",render:r=>r.g},
-    {h:"Venduti 90gg",r:true,style:"color:var(--txt3)",render:r=>r.venduti90},
-    {h:"Giorni stock",r:true,style:"font-family:'Montserrat',sans-serif;color:var(--amber)",render:r=>r.dio===Infinity?"∞":Math.round(r.dio)},
-  ],"Nessuna referenza in giacenza");
-  html+=`<div style="margin-bottom:20px">${rotCard}</div>`;
+  // Vini venduti: una sola lista, ordinabile (ex Best Sellers + Top 10 margine)
+  const _opz=(l,v)=>l.map(([k,t])=>`<option value="${k}" ${String(v)===String(k)?"selected":""}>${t}</option>`).join("");
+  html+=_plCardLista(`Vini venduti${D.viniVenduti.length>10?` · 10 di ${D.viniVenduti.length}`:""}`,ic("trophy"),
+    `<select class="form-select" style="width:auto" aria-label="Ordina i vini venduti" onchange="_plOrdV=this.value;render()">${_opz([["qty","Più bottiglie"],["marg","Più margine €"],["perc","Margine % più basso"]],_plOrdV)}</select>`,
+    D.viniVenduti.slice(0,10).map(b=>_plRigaVino(b.nome,b.annata,b.produttore,
+      `<div><span style="color:var(--amber);font-weight:600">${b.qty} bt</span>${b.calici?` <span style="color:var(--txt4)">(${b.calici} calici)</span>`:""} · ${fmt(b.ricavo)}</div><div style="color:var(--txt4)">margine <span style="color:${b.marg>=0?"var(--green,#30D158)":"var(--red,#FF453A)"}">${fmt(b.marg)}${b.perc===null?"":` · ${fmtN(b.perc,0)}%`}</span> · restano ${b.resto}</div>`)),
+    "Nessuna vendita registrata");
+  // Vini fermi: ex Rotazione lenta + Capitale fermo
+  html+=`<div style="margin-bottom:20px">${_plCardLista(`Vini fermi o lenti${D.viniFermi.length>10?` · 10 di ${D.viniFermi.length}`:""}`,ic("pause"),
+    `<select class="form-select" style="width:auto" aria-label="Soglia vini fermi" onchange="_plFermi=+this.value;render()">${_opz([[30,"Fermi da 30 gg"],[60,"Fermi da 60 gg"],[90,"Fermi da 90 gg"],[180,"Fermi da 180 gg"]],_plFermi)}</select>`,
+    D.viniFermi.slice(0,10).map(r=>_plRigaVino(r.nome,r.annata,r.produttore,`<div style="color:var(--txt2)">${r.g} bt · ${fmt(r.valore)}</div><div style="color:var(--txt4)">${r.stato}</div>`)),
+    `Nessun vino fermo da ${_plFermi} giorni o più`,
+    D.viniFermi.length?`<div style="padding:10px 16px;display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--txt4)">Capitale fermo totale (costo, ex IVA)</span><span style="font-weight:600;color:var(--red,#FF453A)">${fmt(D.capitaleFermo)}</span></div>`:"")}</div>`;
   return html;
 }
 
@@ -4362,16 +4372,6 @@ function _plSec4Cantina(D){
       <div class="pie-legend" style="flex:1">${D.tipoPie.map((d,i)=>`<div class="pie-row"><div style="display:flex;align-items:center;gap:6px"><div class="pie-dot" style="background:${PIE_COLORS[i%PIE_COLORS.length]}"></div><span style="color:var(--txt2);text-transform:uppercase">${h(d.name)}</span></div><span style="color:var(--amber)">${d.value} bt</span></div>`).join("")}</div>
     </div>`}
   </div>`;
-  // Dead stock (+ footer capitale fermo)
-  const dsCard=_plTbl("Capitale Fermo · nessuna vendita da 180+ gg",ic("pause"),D.deadStock,[
-      {h:"Vino",render:r=>`<div style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(r.nome)}</div><div style="color:var(--txt4);font-size:12px">${h(r.produttore||'—')}</div>`},
-      {h:"Giac.",r:true,style:"color:var(--txt3)",render:r=>r.g},
-      {h:"Valore",r:true,style:"font-family:'Montserrat',sans-serif;color:#FF6B6B",render:r=>fmt(r.valore)},
-      {h:"Ferma da",r:true,style:"color:var(--txt3);font-size:12px",render:r=>r.giorni===null?"mai venduto":`${r.giorni} gg`},
-    ],"Nessun capitale immobilizzato");
-  const dsFooter=D.deadStock.length?`<div style="padding:10px 20px;border-top:1px solid var(--border2);display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--txt4);text-transform:uppercase;letter-spacing:.1em">Capitale fermo totale</span><span style="font-family:'Montserrat',sans-serif;color:#FF6B6B">${fmt(D.capitaleFermo)}</span></div>`:"";
-  const dsCardFull=dsFooter?dsCard.replace(/<\/div>\s*$/,dsFooter+"</div>"):dsCard;
-  html+=`<div style="margin-bottom:20px">${dsCardFull}</div>`;
   return html;
 }
 
@@ -4391,7 +4391,6 @@ function _plSec5Carta(D){
 function _plPublishChartState(D){
   window._plCash={labels:D.cashData.map(d=>d.label),ricavo:D.cashData.map(d=>Math.round(d.ricavo*100)/100),spesa:D.cashData.map(d=>Math.round(d.spesa*100)/100),saldo:D.cashData.map(d=>Math.round((d.ricavo-d.spesa)*100)/100)};
   window._plTrend=D.trendData;
-  window._plTopMargin=D.topMargin;
   window._plPie=D.tipoPie;
   window._plAcquisti={labels:D.acquistiData.map(d=>d.key),qty:D.acquistiData.map(d=>d.qty),spesa:D.acquistiData.map(d=>Math.round(d.costoConIva*100)/100)};
 }
@@ -4423,12 +4422,6 @@ function initPlanciaCharts(){
   if(e1&&td.length) activeCharts.trend=_bar1(e1,td.map(d=>d.label),td.map(d=>d.ricavo),"#30D158",_eur,_euroTip);
   if(e1b&&td.length) activeCharts.trendMargine=_bar1(e1b,td.map(d=>d.label),td.map(d=>d.margine),"#3b82f6",_eur,
     (v,i)=>{ const r=td[i]?td[i].ricavo:0; return _euroTip(v)+(r?`  (${Math.round(v/r*100)}% del ricavo)`:""); });
-  // Top 10 margine (bar orizzontale)
-  const tm=window._plTopMargin||[];
-  const e2=document.getElementById("ch-topmargin");
-  if(e2&&tm.length){
-    activeCharts.topmargin=new Chart(e2,{type:"bar",data:{labels:tm.map(d=>d.name.length>24?d.name.slice(0,22)+"…":d.name),datasets:[{label:"Margine €",data:tm.map(d=>d.margine),backgroundColor:_cv("--amber","#FF9F0A"),borderColor:_cv("--amber3","#CC7000"),borderWidth:1}]},options:{indexAxis:"y",responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` €${new Intl.NumberFormat("it-IT",{minimumFractionDigits:2}).format(c.raw)}`}}},scales:{x:{ticks:{color:"#636366",font:{family:"Montserrat",size:11},callback:v=>`€${(v/1000).toFixed(1)}k`},grid:{color:_cv("--border","#3A3A3C")}},y:{ticks:{color:"#8E8E93",font:{family:"Montserrat",size:11}},grid:{display:false}}}}});
-  }
   // Doughnut giacenza per tipologia
   const pie=window._plPie||[];
   const e3=document.getElementById("ch-pie");
