@@ -767,8 +767,7 @@ html[data-theme="dark"] #mob-topbar{background:#141A47!important}
      Database Supabase di Furia collegato (progetto furia-cantina-manager):
      URL e chiave publishable sono precompilati qui sotto, subito prima di
      manager.js (lsPrefix "fu_").
-     TODO: giorniApertura / serviziGiorno / turniDiurni / chiusure / authAdmins
-           da confermare; gruppo e trasferimenti da decidere (ragione sociale). -->
+     TODO: authAdmins da confermare; gruppo e trasferimenti da decidere (ragione sociale). -->
 <script>
   window.CM_CONFIG = {
     dbUser:              "furia",
@@ -782,12 +781,18 @@ html[data-theme="dark"] #mob-topbar{background:#141A47!important}
     servizioIva:         10,
     ivaSomministrazione: 10,
     mlQuartino:          375,
-    // Provvisorio, ricalcato sull'Osteria (mar-dom, sabato doppio servizio).
-    giorniApertura:      [2,3,4,5,6,0],
-    turniDiurni:         [],
+    // Lun-ven solo sera, sabato pranzo e cena, domenica solo pranzo.
+    giorniApertura:      [1,2,3,4,5,6,0],
+    turniDiurni:         [0],
     oraStacco:           5,
-    chiusure:            [],
+    chiusure:            [
+      { da:"2026-01-01", a:"2026-12-16", nota:"prima dell'apertura" },
+      { da:"2026-12-24", a:"2027-01-04", nota:"chiusura natalizia" }
+    ],
     serviziGiorno:       { 6:2 },
+    // Eccezioni per data: 17/12 apertura straordinaria, 18/12 prima apertura,
+    // 21-23/12 pranzo e cena.
+    serviziData:         { "2026-12-17":1, "2026-12-18":1, "2026-12-21":2, "2026-12-22":2, "2026-12-23":2 },
     // Accesso con account personali (Supabase Auth) sul progetto Furia
     // dbkhtlendrhbatpryjcb; gli autorizzati stanno in private.staff.
     authEmail:           true,
@@ -825,7 +830,7 @@ localStorage.removeItem(p + "pending_since");
     }catch(e){}
   })();
 </script>
-<script src="manager.js?v=20261214om"></script>
+<script src="manager.js?v=20261222sv"></script>
 <script src="bar.js?v=20261214hj"></script>
 <script src="documenti.js?v=20261107"></script>
 <script src="tebi.js?v=20261214hj"></script>

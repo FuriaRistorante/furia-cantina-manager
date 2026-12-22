@@ -33,6 +33,9 @@ const CONFIG = (() => {
     // (Osteria Lagrandissima: giorniApertura [2,3,4,5,6,0], serviziGiorno {6:2})
     giorniApertura: [1,2,3,4,5,6],
     serviziGiorno:  {},
+    // serviziData: eccezioni per singola data, prevalgono su giorniApertura,
+    // serviziGiorno e chiusure. Es. {"2026-12-21":2} (0 = chiuso).
+    serviziData:    {},
     // Dati di fatturazione cablati nell'host HTML: fondo indelebile su cui si
     // appoggiano localStorage e cloud. Un campo vuoto (storage azzerato, riga
     // cm_locale assente o parziale) NON li sovrascrive più.
@@ -3595,14 +3598,24 @@ function _plRange(){
   return { da:_isoD(da), a:_isoD(a), prevDa:_isoD(prevDa), prevA:_isoD(prevA), giorni, label,
            dLabel:`${da.toLocaleDateString("it-IT")} → ${a.toLocaleDateString("it-IT")}` };
 }
+// Servizi previsti da CONFIG.serviziData per una data, o null se non c'e' eccezione.
+function _serviziEccezione(dataISO){
+  const e=CONFIG.serviziData, g=String(dataISO).slice(0,10);
+  if(!e || !Object.prototype.hasOwnProperty.call(e,g)) return null;
+  const n=parseInt(e[g]); return n>=0?n:null;
+}
+// Servizi di UN giorno: eccezione per data, poi chiusure, poi calendario settimanale.
+function _serviziDelGiorno(dataISO){
+  const ecc=_serviziEccezione(dataISO);
+  if(ecc!==null) return ecc;
+  const wd=_parseD(dataISO).getDay();
+  if(_isChiuso(dataISO) || !(CONFIG.giorniApertura||[0,1,2,3,4,5,6]).includes(wd)) return 0;
+  return parseInt((CONFIG.serviziGiorno||{})[wd])||1;
+}
 // Numero di SERVIZI di apertura nell'intervallo (rispetta i doppi servizi).
 function _plServizi(daISO,aISO){
-  const apert=new Set(CONFIG.giorniApertura||[0,1,2,3,4,5,6]);
-  const extra=CONFIG.serviziGiorno||{};
   let n=0, d=_parseD(daISO); const fine=_parseD(aISO);
-  while(d<=fine){ const wd=d.getDay();
-    if(apert.has(wd) && !_isChiuso(_isoD(d))) n+=(parseInt(extra[wd])||1);
-    d=_shiftD(d,1); }
+  while(d<=fine){ n+=_serviziDelGiorno(_isoD(d)); d=_shiftD(d,1); }
   return n;
 }
 // Chiusure straordinarie (ferie, turni, festivi): giorni in cui il locale NON ha
@@ -3610,6 +3623,8 @@ function _plServizi(daISO,aISO){
 // servizio e il calo sembrava una perdita di fatturato invece che una chiusura.
 // Formato in CM_CONFIG: chiusure:[{da:"2026-08-07",a:"2026-08-25",nota:"Ferie"}]
 function _isChiuso(dataISO){
+  const ecc=_serviziEccezione(dataISO);
+  if(ecc!==null) return ecc===0;
   const list=CONFIG.chiusure;
   if(!Array.isArray(list)||!list.length) return false;
   const g=String(dataISO).slice(0,10);
@@ -4854,11 +4869,10 @@ function _isTurnoDiurno(dataISO){
 // "ieri" non e' sempre un giorno di servizio (Lagrandissima e' chiusa il lunedi':
 // lo scarico del martedi' mattina compete alla domenica, non al lunedi').
 function _ultimoGiornoServizio(dataISO){
-  const apert=new Set(CONFIG.giorniApertura||[0,1,2,3,4,5,6]);
   let d=_parseD(dataISO);
   for(let i=0;i<14;i++){
     const g=_isoD(d);
-    if(apert.has(d.getDay()) && !_isChiuso(g)) return g;
+    if(_serviziDelGiorno(g)>0) return g;
     d=_shiftD(d,-1);
   }
   return dataISO; // calendario incoerente: meglio la data grezza che un salto assurdo
@@ -13456,7 +13470,7 @@ function _acInit(root){
       if(d!==reg) return;                                // data gia' diversa → gia' attribuita a mano
       const nuova=_dataServizioDefault(new Date(m.ts)); // stessa regola dei nuovi scarichi
       if(nuova===d) return;                             // gia' corretto (turno diurno, ecc.)
-      const apertoDopo=(new Set(CONFIG.giorniApertura||[0,1,2,3,4,5,6])).has(_parseD(nuova).getDay()) && !_isChiuso(nuova);
+      const apertoDopo=_serviziDelGiorno(nuova)>0;
       void apertoDopo;
       report.push({vino:m.wineName||"—", qty:m.qty, da:d, a:nuova,
         origine:_isMobileMov(m)?"mobile":"altro", avviso:apertoDopo?"":"giorno chiuso/non di apertura"});
